@@ -25,6 +25,7 @@ alias a:tp="a test --parallel"
 alias a:tc="herd coverage ./vendor/bin/pest --coverage --coverage-html=public/test-coverage"
 alias a:ts="a test --stop-on-failure"
 alias commit:ai="pi --no-session --print --model xai/grok-4.7 'commit all changes'"
+alias commit:ai:push="pi --no-session --print --model xai/grok-4.7 'commit and push all changes'"
 alias wip="commit:push"
 
 alias n="npm"
