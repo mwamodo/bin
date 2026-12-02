@@ -246,3 +246,9 @@ export PATH="$HOME/.grok/bin:$PATH"
 export PATH="$HOME/.laravel/bin:$PATH"
 
 . "$HOME/.config/laravel-cli/env.sh"
+
+# Rust (rustup): put ~/.cargo/bin on PATH. rustup also writes this to
+# ~/.zshenv, but `reload` only re-sources this file.
+if [[ -f "$HOME/.cargo/env" ]]; then
+    . "$HOME/.cargo/env"
+fi
