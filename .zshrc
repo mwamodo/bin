@@ -242,3 +242,7 @@ export PATH=/Users/mwamodo/.opencode/bin:$PATH
 # >>> grok installer >>>
 export PATH="$HOME/.grok/bin:$PATH"
 # <<< grok installer <<<
+
+export PATH="$HOME/.laravel/bin:$PATH"
+
+. "$HOME/.config/laravel-cli/env.sh"
