@@ -4,11 +4,11 @@
 # Usage: ./jellyfin.sh [command] [args...]
 #
 # Commands:
-#   status               Show active sessions (who's watching)
-#   libraries            List all media libraries
-#   scan <library-id>    Trigger a library scan
-#   search <query>       Search across all libraries
-#   latest [limit]       Show recently added items (default 10)
+#   status                 Show active sessions (who's watching)
+#   libraries              List all media libraries
+#   scan [library-id]      Scan all libraries, or one library if an id is given
+#   search <query>         Search across all libraries
+#   latest [limit]         Show recently added items (default 10)
 
 set -euo pipefail
 
@@ -21,6 +21,19 @@ KEY="${JELLYFIN_API_KEY}"
 
 api() {
     curl -s "${URL}/${1}" -H "X-MediaBrowser-Token: ${KEY}" | jq -r "${2:-.}"
+}
+
+# POST to a Jellyfin path and fail if the response is not 2xx.
+# /Library/Refresh and /Items/{id}/Refresh typically return 204.
+post_refresh() {
+    local path="$1"
+    local code
+    code=$(curl -sS -o /dev/null -w "%{http_code}" -X POST "${URL}${path}" \
+        -H "X-MediaBrowser-Token: ${KEY}")
+    if [[ ! "$code" =~ ^20 ]]; then
+        echo "❌ Refresh failed (HTTP ${code})"
+        return 1
+    fi
 }
 
 cmd="${1:-status}"
@@ -43,10 +56,13 @@ case "$cmd" in
         ;;
     scan)
         lib_id="${1:-}"
-        [ -z "$lib_id" ] && { echo "Usage: $0 scan <library-id>"; echo "  (use 'libraries' to find IDs)"; exit 1; }
-        echo "🔄 Scanning library $lib_id..."
-        curl -s -X POST "${URL}/Library/Refresh?libraryId=${lib_id}" \
-            -H "X-MediaBrowser-Token: ${KEY}" >/dev/null 2>&1
+        if [ -z "$lib_id" ]; then
+            echo "🔄 Scanning all libraries..."
+            post_refresh "/Library/Refresh"
+        else
+            echo "🔄 Scanning library $lib_id..."
+            post_refresh "/Items/${lib_id}/Refresh?Recursive=true&metadataRefreshMode=Default&imageRefreshMode=Default"
+        fi
         echo "✅ Scan triggered"
         ;;
     search)
