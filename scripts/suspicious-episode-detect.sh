@@ -15,10 +15,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=.env
 [ -f "$SCRIPT_DIR/.env" ] && source "$SCRIPT_DIR/.env"
 
-DOWNLOADS_COMPLETE="${DOWNLOADS_COMPLETE:-/mnt/DRIVE_B/Downloads/complete}"
+DOWNLOADS_COMPLETE="${DOWNLOADS_COMPLETE:-/mnt/DRIVE_A/Downloads/complete}"
 TV_LIBRARY="${TV_LIBRARY_DIR:-/mnt/DRIVE_B/TV}"
 MOVIE_LIBRARY="${MOVIE_LIBRARY_DIR:-/mnt/DRIVE_A/Movies}"
-QUARANTINE="${QUARANTINE_DIR:-/mnt/DRIVE_B/Downloads/quarantine}"
+QUARANTINE="${QUARANTINE_DIR:-/mnt/DRIVE_A/Downloads/quarantine}"
 
 SCAN_PATH=""
 FIX_MODE=false

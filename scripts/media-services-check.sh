@@ -65,9 +65,12 @@ for svc in "${SERVICES[@]}"; do
     time_ms=$(echo "$resp" | cut -d'|' -f2)
     time_ms=$(python3 -c "print(f'{float('$time_ms')*1000:.0f}')" 2>/dev/null || echo "?")
 
-    if [ "$http_code" == "200" ] || [ "$http_code" == "401" ] || [ "$http_code" == "403" ]; then
-        # 401/403 means the service is alive but we might lack auth (service without a configured token)
+    if [ "$http_code" == "200" ]; then
         results+=("$name|OK|✅ $name: up (${time_ms}ms)")
+    elif [ "$http_code" == "401" ] || [ "$http_code" == "403" ]; then
+        # Service answered but rejected our credentials: not healthy from our side
+        results+=("$name|AUTH_FAIL|🔑 $name: HTTP $http_code auth failure, check API key (${time_ms}ms)")
+        all_ok=false
     else
         results+=("$name|FAIL|❌ $name: HTTP $http_code (${time_ms}ms)")
         all_ok=false

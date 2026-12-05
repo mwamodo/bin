@@ -15,7 +15,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=.env
 [ -f "$SCRIPT_DIR/.env" ] && source "$SCRIPT_DIR/.env"
 
-DOWNLOADS_ROOT="${DOWNLOADS_DIR:-/mnt/DRIVE_B/Downloads}"
+DOWNLOADS_ROOT="${DOWNLOADS_DIR:-/mnt/DRIVE_A/Downloads}"
 INCOMPLETE_DIR="$DOWNLOADS_ROOT/incomplete"
 COMPLETE_DIR="$DOWNLOADS_ROOT/complete"
 OLD_DAYS=7
