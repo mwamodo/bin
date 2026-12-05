@@ -1,6 +1,6 @@
 # This machine
 
-You're on `lab`, the home server. It runs services people use every day (media, photos, the Hermes agent). `~/notes/reference/lab.md` holds its services, storage, networking and decisions, including what was removed on purpose. Read it before changing a service, container, cron job or systemd unit, or putting data on its drives.
+You're on `lab`, the home server. It runs services people use every day (media, photos). `~/notes/reference/lab.md` holds its services, storage, networking and decisions, including what was removed on purpose. Read it before changing a service, container, cron job or systemd unit, or putting data on its drives.
 
 - Lab's API keys live in `~/bin/scripts/.env`. Use them through the scripts that source that file, and keep the values out of output, commits and notes.
 - `~/bin` is the public `mwamodo/bin` repo, shared with the Mac. Everything committed there is public, so lab-only or private files go in its `.git/info/exclude`.
