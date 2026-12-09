@@ -21,6 +21,8 @@ declare -a SERVICES=(
     "FlareSolverr|${FLARESOLVERR_URL:-http://localhost:8191}|health||"
     "Immich|${IMMICH_URL:-http://localhost:2283}|api/server/ping||"
     "Transmission|http://${TRANSMISSION_HOST}|transmission/rpc||TRANSMISSION_AUTH"
+    "Bookshelf|${BOOKSHELF_URL:-http://localhost:8787}|api/v1/system/status|X-Api-Key|BOOKSHELF_API_KEY"
+    "CalibreWebAutomated|${CWA_URL:-http://localhost:8083}|health||"
 )
 
 results=()
