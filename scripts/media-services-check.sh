@@ -23,6 +23,7 @@ declare -a SERVICES=(
     "Transmission|http://${TRANSMISSION_HOST}|transmission/rpc||TRANSMISSION_AUTH"
     "Bookshelf|${BOOKSHELF_URL:-http://localhost:8787}|api/v1/system/status|X-Api-Key|BOOKSHELF_API_KEY"
     "CalibreWebAutomated|${CWA_URL:-http://localhost:8083}|health||"
+    "BookMetadata|${RREADING_URL:-http://localhost:8788}|healthz||"
 )
 
 results=()
