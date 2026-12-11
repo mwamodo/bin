@@ -1,0 +1,19 @@
+# OS / Finder files
+.DS_Store
+Desktop.ini
+._*
+Thumbs.db
+.Spotlight-V100
+.Trashes
+
+# Editor directories
+.vscode
+.idea
+
+# Laravel IDE helpers
+_ide_helper.php
+_ide_helper_models.php
+.phpstorm.meta.php
+
+# Local Claude Code settings
+**/.claude/settings.local.json

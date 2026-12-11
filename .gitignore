@@ -1,50 +1,20 @@
-# Folder view configuration files
+# OS files
 .DS_Store
-Desktop.ini
-
-# Thumbnail cache files
 ._*
-Thumbs.db
 
-# Files that might appear on external disks
-.Spotlight-V100
-.Trashes
-
-# Compiled Python & C++ files
+# Python
 *.pyc
-*.out
+__pycache__/
 
-# Application specific files
-venv
-node_modules
-vendor
-.sass-cache
-.vscode
-.idea
-
-# From lazyvim
-tt.*
-.tests
+# Neovim (this repo intentionally does not track lazy-lock.json)
 doc/tags
-debug
-.repro
-foo.*
-*.log
 .luarc.json
 lazy-lock.json
-test.sh
 
-# IDE Helpers
-_ide_helper.php
-_ide_helper_models.php
-.phpstorm.meta.php
-
-# Environment variables
+# Environment variables & local runtime state
 .env
-
-# Powerlevel10k
 .powerlevel10k
-
 .claude
-
 **/.claude/settings.local.json
+scripts/malware-scan-logs/
+
