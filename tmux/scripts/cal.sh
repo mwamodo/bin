@@ -1,9 +1,16 @@
 #!/bin/bash
 
 ALERT_IF_IN_NEXT_MINUTES=10
-ALERT_POPUP_BEFORE_SECONDS=10
+ALERT_POPUP_BEFORE_SECONDS=60
 NERD_FONT_FREE="󱁕 "
 NERD_FONT_MEETING="󰤙"
+POPUP_STATE_FILE="${TMPDIR:-/tmp}/tmux-cal-popup.last"
+
+# Read excluded calendars from env or ~/bin/.env (e.g. TMUX_CAL_EXCLUDE=training,you@example.com)
+if [[ -z "${TMUX_CAL_EXCLUDE:-}" && -r "$HOME/bin/.env" ]]; then
+	TMUX_CAL_EXCLUDE=$(awk -F= '/^[[:space:]]*(export[[:space:]]+)?TMUX_CAL_EXCLUDE=/{sub(/^[^=]*=/,""); gsub(/^["\x27]|["\x27]$/,""); print; exit}' "$HOME/bin/.env")
+fi
+EXCLUDE_CALS="${TMUX_CAL_EXCLUDE:-training}"
 
 get_attendees() {
 	attendees=$(
@@ -18,15 +25,17 @@ get_attendees() {
 		--separateByDate \
 		--excludeEndDates \
 		--bullet "" \
-		--excludeCals "training,mwamodojnr@gmail.com" \
+		--excludeCals "$EXCLUDE_CALS" \
 		eventsToday)
 }
 
 parse_attendees() {
 	attendees_array=()
+	set -f
 	for line in $attendees; do
 		attendees_array+=("$line")
 	done
+	set +f
 	number_of_attendees=$((${#attendees_array[@]}-3))
 }
 
@@ -41,7 +50,7 @@ get_next_meeting() {
 		--excludeAllDayEvents \
 		--separateByDate \
 		--bullet "" \
-		--excludeCals "training,mwamodojnr@gmail.com" \
+		--excludeCals "$EXCLUDE_CALS" \
 		eventsToday)
 }
 
@@ -73,15 +82,17 @@ PY
 		--excludeAllDayEvents \
 		--separateByDate \
 		--bullet "" \
-		--excludeCals "training,mwamodojnr@gmail.com" \
+		--excludeCals "$EXCLUDE_CALS" \
 		eventsFrom:"${end_timestamp}" to:"${tonight}")
 }
 
 parse_result() {
 	array=()
+	set -f
 	for line in $1; do
 		array+=("$line")
 	done
+	set +f
 	time="${array[2]}"
 	end_time="${array[4]}"
 	title="${array[*]:5:30}"
@@ -115,6 +126,13 @@ calculate_times(){
 }
 
 display_popup() {
+	local meeting_key
+	meeting_key="$(date +%Y-%m-%d)|${time}|${title}"
+	if [[ -r "$POPUP_STATE_FILE" ]] && [[ "$(cat "$POPUP_STATE_FILE")" == "$meeting_key" ]]; then
+		return
+	fi
+	printf '%s\n' "$meeting_key" > "$POPUP_STATE_FILE"
+
 	tmux display-popup \
 		-S "fg=#eba0ac" \
 		-w50% \
@@ -126,28 +144,27 @@ display_popup() {
 			--noCalendarNames \
 			--formatOutput \
 			--includeEventProps "title,datetime,notes,url,attendees" \
-			--includeOnlyEventsFromNowOn \
 			--limitItems 1 \
 			--excludeAllDayEvents \
-			--excludeCals "training,mwamodojnr@gmail.com" \
-			eventsToday
+			--excludeCals "$EXCLUDE_CALS" \
+			"${popup_query[@]}"
 }
 
 print_tmux_status() {
 	if [[ $minutes_till_meeting -lt $ALERT_IF_IN_NEXT_MINUTES \
 		&& $minutes_till_meeting -gt -60 ]]; then
-		echo "$NERD_FONT_MEETING \
-			$time $title ($minutes_till_meeting minutes)"
+		echo "$NERD_FONT_MEETING $time $title ($minutes_till_meeting minutes)"
 	else
 		echo "$NERD_FONT_FREE"
 	fi
 
-	if [[ $epoc_diff -gt $ALERT_POPUP_BEFORE_SECONDS && $epoc_diff -lt $((ALERT_POPUP_BEFORE_SECONDS + 10)) ]]; then
+	if [[ $epoc_diff -gt 0 && $epoc_diff -le $ALERT_POPUP_BEFORE_SECONDS ]]; then
 		display_popup
 	fi
 }
 
 main() {
+	popup_query=(--includeOnlyEventsFromNowOn eventsToday)
 	get_attendees
 	parse_attendees
 	get_next_meeting
@@ -157,6 +174,7 @@ main() {
 		get_next_next_meeting
 		parse_result "$next_next_meeting"
 		calculate_times
+		popup_query=("eventsFrom:${end_timestamp}" "to:${tonight}")
 	fi
 	print_tmux_status
 	# echo "$minutes_till_meeting | $number_of_attendees"
