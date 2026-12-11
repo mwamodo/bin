@@ -5,6 +5,9 @@
 
 set -e
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECTS_SCRIPT="${SCRIPT_DIR}/../rex/list-projects.sh"
+
 usage() {
     echo "Usage: $0 [DIRECTORY]" >&2
     exit 1
@@ -20,17 +23,10 @@ if [[ $# -eq 1 ]]; then
 else
     declare -a candidates=()
 
-    for root in "$HOME/develop" "$HOME/develop/laravel" "$HOME/develop/packages/php" "$HOME/develop/packages/js"; do
-        [[ -d "$root" ]] || continue
+    if [[ -x "$PROJECTS_SCRIPT" ]]; then
         while IFS= read -r dir; do
-            candidates+=("$dir")
-        done < <(find "$root" -maxdepth 1 -mindepth 1 -type d ! -name ".*")
-    done
-
-    if [[ -d "$HOME/bin" ]]; then
-        while IFS= read -r dir; do
-            candidates+=("$dir")
-        done < <(find "$HOME/bin" -maxdepth 0)
+            [[ -n "$dir" ]] && candidates+=("$dir")
+        done < <("$PROJECTS_SCRIPT")
     fi
 
     if [[ ${#candidates[@]} -eq 0 ]]; then
@@ -60,6 +56,7 @@ if [[ -z "$project_dir" || ! -d "$project_dir" ]]; then
     usage
 fi
 
+project_dir="$(cd "$project_dir" && pwd)"
 session_name=$(basename "$project_dir" | sed 's/\./_/g')
 
 if [[ -n "$TMUX" ]]; then

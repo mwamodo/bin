@@ -85,15 +85,34 @@ link_file() {
 
 # common directories
 if [ "$DRY_RUN" = false ]; then
-    mkdir -p "$HOME/.local/bin" "$HOME/.config" "$HOME/Library/Application Support" 2>/dev/null || true
+    mkdir -p "$HOME/.local/bin" "$HOME/.config" 2>/dev/null || true
 fi
 
 link_file "$DOTFILES/.zshrc" "$HOME/.zshrc"
 link_file "$DOTFILES/tmux/tmux.conf" "$HOME/.tmux.conf"
 link_file "$DOTFILES/nvim" "$HOME/.config/nvim"
+link_file "$DOTFILES/.stylua.toml" "$HOME/.config/stylua/stylua.toml"
 link_file "$DOTFILES/wezterm" "$HOME/.config/wezterm"
-link_file "$DOTFILES/ghostty" "$HOME/Library/Application Support/com.mitchellh.ghostty"
-link_file "$DOTFILES/rex" "$HOME/.config/rex"
+link_file "$DOTFILES/ghostty" "$HOME/.config/ghostty"
+
+# Keep ~/.config/rex a real directory so `leaf rex install` can manage its
+# local init.lua block and plugin file without dirtying this repo.
+if [ -L "$HOME/.config/rex" ] && [ "$(readlink "$HOME/.config/rex")" = "$DOTFILES/rex" ]; then
+    log "Replacing directory symlink $HOME/.config/rex with a real directory"
+    if [ "$DRY_RUN" = false ]; then
+        rm "$HOME/.config/rex"
+    fi
+fi
+link_file "$DOTFILES/rex/user.lua" "$HOME/.config/rex/user.lua"
+link_file "$DOTFILES/rex/actions.lua" "$HOME/.config/rex/actions.lua"
+link_file "$DOTFILES/rex/list-projects.sh" "$HOME/.config/rex/list-projects.sh"
+if [ ! -e "$HOME/.config/rex/init.lua" ]; then
+    log "Creating starter $HOME/.config/rex/init.lua"
+    if [ "$DRY_RUN" = false ]; then
+        mkdir -p "$HOME/.config/rex"
+        printf "require 'user'\n" > "$HOME/.config/rex/init.lua"
+    fi
+fi
 
 link_file "$DOTFILES/.gitignore_global" "$HOME/.gitignore"
 
@@ -108,6 +127,17 @@ if [ -x "$DOTFILES/scripts/sync-skills" ]; then
     [ "$DRY_RUN" = true ] && sync_args+=(-n)
     [ "$VERBOSE" = true ] && sync_args+=(-v)
     "$DOTFILES/scripts/sync-skills" "${sync_args[@]}"
+fi
+
+TPM_DIR="$HOME/.tmux/plugins/tpm"
+if [ ! -d "$TPM_DIR" ]; then
+    log "Installing tmux plugin manager (tpm)"
+    if [ "$DRY_RUN" = false ]; then
+        mkdir -p "$(dirname "$TPM_DIR")"
+        git clone --depth=1 https://github.com/tmux-plugins/tpm "$TPM_DIR"
+    fi
+else
+    log "tpm already installed"
 fi
 
 P10K_DIR="$HOME/bin/.powerlevel10k"

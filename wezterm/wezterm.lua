@@ -57,17 +57,21 @@ config.window_decorations = 'RESIZE'
 config.hide_tab_bar_if_only_one_tab = true
 config.use_fancy_tab_bar = false
 
-do
-  local appearance = wezterm.gui.get_appearance()
-  config.color_scheme = scheme_for_appearance(appearance)
-
-  local t = tabbar_for_appearance(appearance)
-  config.window_frame = {
+local function window_frame_for(t)
+  return {
     font = wezterm.font { family = 'Monaspace krypton', weight = 'Bold' },
     font_size = 18,
     active_titlebar_bg = t.frame_active_bg,
     inactive_titlebar_bg = t.frame_inactive_bg,
   }
+end
+
+do
+  local appearance = wezterm.gui.get_appearance()
+  config.color_scheme = scheme_for_appearance(appearance)
+
+  local t = tabbar_for_appearance(appearance)
+  config.window_frame = window_frame_for(t)
   config.colors = {
     tab_bar = {
       active_tab = { bg_color = t.active.bg, fg_color = t.active.fg },
@@ -83,10 +87,7 @@ wezterm.on('window-config-reloaded', function(window, _)
   overrides.color_scheme = scheme_for_appearance(appearance)
 
   local t = tabbar_for_appearance(appearance)
-  overrides.window_frame = {
-    active_titlebar_bg = t.frame_active_bg,
-    inactive_titlebar_bg = t.frame_inactive_bg,
-  }
+  overrides.window_frame = window_frame_for(t)
   overrides.colors = overrides.colors or {}
   overrides.colors.tab_bar = {
     active_tab = { bg_color = t.active.bg, fg_color = t.active.fg },

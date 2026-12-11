@@ -35,7 +35,7 @@ projects() {
             ;;
         esac
     done
-    echo "$HOME/bin"
+    [ -d "$HOME/bin" ] && echo "$HOME/bin"
 }
 
 projects | sort

@@ -24,6 +24,8 @@ rex.bind('ctrl+a>,', 'pane.resize', { amount = 20, direction = 'left' })
 rex.bind('repeat/,', 'pane.resize', { amount = 20, direction = 'left' })
 rex.bind('ctrl+a>.', 'pane.resize', { amount = 20, direction = 'right' })
 rex.bind('repeat/.', 'pane.resize', { amount = 20, direction = 'right' })
+rex.bind('ctrl+a>shift+-', 'pane.resize', { amount = 7, direction = 'down' })
+rex.bind('repeat/shift+-', 'pane.resize', { amount = 7, direction = 'down' })
 rex.bind('ctrl+a>=', 'pane.resize', { amount = 7, direction = 'up' })
 rex.bind('repeat/=', 'pane.resize', { amount = 7, direction = 'up' })
 rex.bind('ctrl+a>x', 'pane.move', { direction = 'down' })
@@ -46,13 +48,3 @@ rex.bind('ctrl+a>g', 'lazygit_float')
 rex.bind('ctrl+a>e', 'nvim_float')
 rex.bind('ctrl+a>shift+n', 'notes_float')
 rex.bind('ctrl+a>s', 'open_project')
-
--- The leaf block below is rewritten by leaf in its own style.
--- stylua: ignore start
--- >>> leaf >>>
--- Managed by `leaf rex install`; `leaf rex uninstall` removes it.
--- plugin: 554ba29dc31ce113
-dofile("/Users/mwamodo/.config/rex/plugins/leaf/init.lua").setup({ bin = { "/opt/homebrew/bin/leaf" } })
--- open: idle classic
--- <<< leaf <<<
--- stylua: ignore end
