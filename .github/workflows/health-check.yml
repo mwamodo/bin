@@ -20,10 +20,10 @@ jobs:
           SHELLCHECK_OPTS: -x
         with:
           scandir: '.'
-          additional_files: 'install t'
+          additional_files: 'install scripts/t scripts/sync-skills scripts/test-against-head'
           # ShellCheck has no zsh support, so skip zsh files: .zshrc (matched by
           # name despite having no shebang) and the vendored Powerlevel10k tree.
-          ignore_paths: 'tmux/plugins .git .powerlevel10k'
+          ignore_paths: '.git .powerlevel10k'
           ignore_names: '.zshrc'
 
   stylua:
@@ -39,3 +39,27 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           version: latest
           args: --check .
+
+  python:
+    name: Python
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Syntax check Python scripts
+        run: |
+          python3 -m py_compile \
+            scripts/transmission \
+            scripts/reddit.py \
+            scripts/smart-arr-import.py \
+            agents/skills/laravel-review/scripts/collect_evidence.py \
+            agents/skills/laravel-review/scripts/test_collect_evidence.py
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s agents/skills/laravel-review/scripts -v
