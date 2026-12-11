@@ -70,19 +70,15 @@ if [ -s "$HOME/.config/envman/load.sh" ]; then
     source "$HOME/.config/envman/load.sh"
 fi
 
-# Shell integrations that might produce output
-eval "$(/opt/homebrew/bin/brew shellenv)" 2>/dev/null
-
-# Cache Twilio completion instead of regenerating it on every shell startup.
-# The output only points at ~/.twilio-cli/autocomplete, so it can't go stale.
-if (( $+commands[twilio] )); then
-    _twilio_cache="${XDG_CACHE_HOME:-$HOME/.cache}/twilio/autocomplete.zsh"
-    if [[ ! -s "$_twilio_cache" ]]; then
-        mkdir -p "${_twilio_cache:h}" 2>/dev/null
-        twilio autocomplete:script zsh >| "$_twilio_cache" 2>/dev/null
+# Cache Homebrew shellenv and refresh automatically when brew is updated.
+if [[ -x /opt/homebrew/bin/brew ]]; then
+    _brew_cache="${XDG_CACHE_HOME:-$HOME/.cache}/brew/shellenv.zsh"
+    if [[ ! -s "$_brew_cache" || /opt/homebrew/bin/brew -nt "$_brew_cache" ]]; then
+        mkdir -p "${_brew_cache:h}" 2>/dev/null
+        /opt/homebrew/bin/brew shellenv >| "$_brew_cache" 2>/dev/null
     fi
-    [[ -s "$_twilio_cache" ]] && source "$_twilio_cache"
-    unset _twilio_cache
+    [[ -s "$_brew_cache" ]] && source "$_brew_cache"
+    unset _brew_cache
 fi
 
 [[ "$TERM_PROGRAM" == "kiro" ]] && . "$(kiro --locate-shell-integration-path zsh)" 2>/dev/null
@@ -111,26 +107,44 @@ fi
 # Source/Load zinit
 source "${ZINIT_HOME}/zinit.zsh"
 
-# Add in zsh plugins (removed duplicate Powerlevel10k since we're using instant prompt)
-zinit light zsh-users/zsh-syntax-highlighting
+# Completion definitions must be on fpath before compinit.
 zinit light zsh-users/zsh-completions
-zinit light zsh-users/zsh-autosuggestions
-zinit light Aloxaf/fzf-tab
+if [[ -d "$HOME/.twilio-cli/autocomplete/functions/zsh" ]]; then
+    fpath=("$HOME/.twilio-cli/autocomplete/functions/zsh" $fpath)
+fi
 
-# Add in snippets
+# Add in snippets (guard tool-specific snippets so unused tools cost nothing)
 zinit snippet OMZL::git.zsh
 zinit snippet OMZP::git
 zinit snippet OMZP::sudo
-zinit snippet OMZP::archlinux
-zinit snippet OMZP::aws
-zinit snippet OMZP::kubectl
-zinit snippet OMZP::kubectx
-zinit snippet OMZP::command-not-found
+(( $+commands[pacman] )) && zinit snippet OMZP::archlinux
+(( $+commands[aws] )) && zinit snippet OMZP::aws
+(( $+commands[kubectl] )) && zinit snippet OMZP::kubectl
+(( $+commands[kubectx] )) && zinit snippet OMZP::kubectx
+if [[ -r /opt/homebrew/Library/Taps/homebrew/homebrew-command-not-found/handler.sh || -x /usr/lib/command-not-found || -x /usr/share/command-not-found/command-not-found ]]; then
+    zinit snippet OMZP::command-not-found
+fi
 
-# Load completions using the cached dump when available for faster startup.
-autoload -Uz compinit && compinit -C
+# Load completions once, reusing the cached dump when it is less than 24h old.
+autoload -Uz compinit
+zmodload zsh/datetime 2>/dev/null
+zmodload -F zsh/stat b:zstat 2>/dev/null
+_zcompdump="${ZDOTDIR:-$HOME}/.zcompdump"
+typeset -a _zcompdump_mtime
+if [[ -f "$_zcompdump" ]] && zstat -A _zcompdump_mtime +mtime "$_zcompdump" 2>/dev/null && (( EPOCHSECONDS - _zcompdump_mtime[1] < 86400 )); then
+    compinit -C
+else
+    compinit
+fi
+unset _zcompdump _zcompdump_mtime
 
 zinit cdreplay -q
+
+# Interactive plugins: fzf-tab must load after compinit and before widget-wrapping
+# plugins; zsh-syntax-highlighting must load last.
+zinit light Aloxaf/fzf-tab
+zinit light zsh-users/zsh-autosuggestions
+zinit light zsh-users/zsh-syntax-highlighting
 
 # Source local p10k configuration if it exists
 [[ ! -f "${HOME}/bin/.powerlevel10k/powerlevel10k.zsh-theme" ]] || source "${HOME}/bin/.powerlevel10k/powerlevel10k.zsh-theme"
@@ -173,11 +187,11 @@ fi
 [[ -f ${HOME}/bin/zsh/exports.sh ]] && source ${HOME}/bin/zsh/exports.sh
 
 # Herd injected PHP binary.
-export PATH="$HOME/Library/Application Support/Herd/bin/":$PATH
-export PHP_INI_SCAN_DIR="$HOME/Library/Application Support/Herd/config/php/":$PHP_INI_SCAN_DIR
+[[ -d "$HOME/Library/Application Support/Herd/bin" ]] && export PATH="$HOME/Library/Application Support/Herd/bin:$PATH"
+[[ -d "$HOME/Library/Application Support/Herd/config/php" ]] && export PHP_INI_SCAN_DIR="$HOME/Library/Application Support/Herd/config/php/:${PHP_INI_SCAN_DIR:-}"
 
 # Added by LM Studio CLI (lms)
-export PATH="$PATH:$HOME/.cache/lm-studio/bin"
+[[ -d "$HOME/.cache/lm-studio/bin" ]] && export PATH="$PATH:$HOME/.cache/lm-studio/bin"
 # End of LM Studio CLI section
 
 # GNU coreutils first in my terminal. Agent shells (Claude Code sets
@@ -185,67 +199,66 @@ export PATH="$PATH:$HOME/.cache/lm-studio/bin"
 # the agent, because agents write macOS flags such as `stat -f`.
 if [[ -n $CLAUDECODE ]]; then
     path=(${path:#/opt/homebrew/opt/coreutils/libexec/gnubin})
-else
+elif [[ -d /opt/homebrew/opt/coreutils/libexec/gnubin ]]; then
     export PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH"
 fi
 
 bindkey "^[[A" history-beginning-search-backward
 bindkey "^[[B" history-beginning-search-forward
 
+# Put pyenv shims on PATH immediately (0ms) and lazy-load `pyenv` shell integration.
 export PYENV_ROOT="$HOME/.pyenv"
-[[ -d $PYENV_ROOT/bin ]] && export PATH="$PYENV_ROOT/bin:$PATH"
-eval "$(pyenv init - zsh)"
+[[ -d "$PYENV_ROOT/bin" ]] && export PATH="$PYENV_ROOT/bin:$PATH"
+[[ -d "$PYENV_ROOT/shims" ]] && export PATH="$PYENV_ROOT/shims:$PATH"
+if (( $+commands[pyenv] )) && ! (( $+functions[pyenv] )); then
+    export PYENV_SHELL=zsh
+    pyenv() {
+        unfunction pyenv
+        eval "$(command pyenv init - --no-rehash zsh)"
+        pyenv "$@"
+    }
+fi
 
 # The next line updates PATH for the Google Cloud SDK.
-if [ -f '/Users/mwamodo/Downloads/google-cloud-sdk/path.zsh.inc' ]; then . '/Users/mwamodo/Downloads/google-cloud-sdk/path.zsh.inc'; fi
+[[ -f "$HOME/Downloads/google-cloud-sdk/path.zsh.inc" ]] && source "$HOME/Downloads/google-cloud-sdk/path.zsh.inc"
 
 # The next line enables shell command completion for gcloud.
-if [ -f '/Users/mwamodo/Downloads/google-cloud-sdk/completion.zsh.inc' ]; then . '/Users/mwamodo/Downloads/google-cloud-sdk/completion.zsh.inc'; fi
+[[ -f "$HOME/Downloads/google-cloud-sdk/completion.zsh.inc" ]] && source "$HOME/Downloads/google-cloud-sdk/completion.zsh.inc"
 
 # bun completions
-[ -s "/Users/mwamodo/.bun/_bun" ] && source "/Users/mwamodo/.bun/_bun"
+[[ -s "$HOME/.bun/_bun" ]] && source "$HOME/.bun/_bun"
 
 # bun
 export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$PATH"
+[[ -d "$BUN_INSTALL/bin" ]] && export PATH="$BUN_INSTALL/bin:$PATH"
 
-# Herd injected PHP 8.4 configuration.
-export HERD_PHP_84_INI_SCAN_DIR="/Users/mwamodo/Library/Application Support/Herd/config/php/84/"
-
-# Herd injected PHP 8.5 configuration.
-export HERD_PHP_85_INI_SCAN_DIR="/Users/mwamodo/Library/Application Support/Herd/config/php/85/"
-
-# Herd injected PHP 8.3 configuration.
-export HERD_PHP_83_INI_SCAN_DIR="/Users/mwamodo/Library/Application Support/Herd/config/php/83/"
-
-# Herd injected PHP 8.2 configuration.
-export HERD_PHP_82_INI_SCAN_DIR="/Users/mwamodo/Library/Application Support/Herd/config/php/82/"
-
-# Herd injected PHP 7.4 configuration.
-export HERD_PHP_74_INI_SCAN_DIR="/Users/mwamodo/Library/Application Support/Herd/config/php/74/"
-
+# Herd injected PHP configurations.
+export HERD_PHP_84_INI_SCAN_DIR="$HOME/Library/Application Support/Herd/config/php/84/"
+export HERD_PHP_85_INI_SCAN_DIR="$HOME/Library/Application Support/Herd/config/php/85/"
+export HERD_PHP_83_INI_SCAN_DIR="$HOME/Library/Application Support/Herd/config/php/83/"
+export HERD_PHP_82_INI_SCAN_DIR="$HOME/Library/Application Support/Herd/config/php/82/"
+export HERD_PHP_74_INI_SCAN_DIR="$HOME/Library/Application Support/Herd/config/php/74/"
 
 # Added by Antigravity CLI installer
-export PATH="/Users/mwamodo/.local/bin:$PATH"
-
+[[ -d "$HOME/.local/bin" ]] && export PATH="$HOME/.local/bin:$PATH"
 
 # Added by Antigravity IDE
-export PATH="/Users/mwamodo/.antigravity-ide/antigravity-ide/bin:$PATH"
+[[ -d "$HOME/.antigravity-ide/antigravity-ide/bin" ]] && export PATH="$HOME/.antigravity-ide/antigravity-ide/bin:$PATH"
 
 # zoxide — initialized LAST so its chpwd/precmd hooks and completions are not
 # overridden by plugins or compinit loaded above (satisfies zoxide's doctor check).
-eval "$(zoxide init --cmd cd zsh)" 2>/dev/null
+(( $+commands[zoxide] )) && eval "$(zoxide init --cmd cd zsh)" 2>/dev/null
 
 # opencode
-export PATH=/Users/mwamodo/.opencode/bin:$PATH
+[[ -d "$HOME/.opencode/bin" ]] && export PATH="$HOME/.opencode/bin:$PATH"
 
 # >>> grok installer >>>
-export PATH="$HOME/.grok/bin:$PATH"
+[[ -d "$HOME/.grok/bin" ]] && export PATH="$HOME/.grok/bin:$PATH"
 # <<< grok installer <<<
 
-export PATH="$HOME/.laravel/bin:$PATH"
+[[ -d "$HOME/.laravel/bin" ]] && export PATH="$HOME/.laravel/bin:$PATH"
 
-. "$HOME/.config/laravel-cli/env.sh"
+[[ -f "$HOME/.config/laravel-cli/env.sh" ]] && . "$HOME/.config/laravel-cli/env.sh"
 
 # Rust (rustup): put ~/.cargo/bin on PATH. rustup also writes this to
 # ~/.zshenv, but `reload` only re-sources this file.

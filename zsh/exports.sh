@@ -2,34 +2,102 @@
 # npm global path to prevent install npm with sudo
 NPM_PACKAGES="${HOME}/.npm-packages"
 
-# insert globally installed npm packages to path homebrew to PATH
-export PATH="$HOME/.local/bin:$NPM_PACKAGES/bin:/usr/local/mysql/bin:$PATH"
+# Prepend existing tool bin directories to PATH
+[ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"
+[ -d "$NPM_PACKAGES/bin" ] && export PATH="$NPM_PACKAGES/bin:$PATH"
+[ -d "/usr/local/mysql/bin" ] && export PATH="/usr/local/mysql/bin:$PATH"
 
 # redis path for DBngin
-export PATH="/Users/Shared/DBngin/redis/7.0.0/bin:$PATH"
+[ -d "/Users/Shared/DBngin/redis/7.0.0/bin" ] && export PATH="/Users/Shared/DBngin/redis/7.0.0/bin:$PATH"
 
 # mysql path for DBngin
-export PATH="/Users/Shared/DBngin/mysql/8.0.33/bin:$PATH"
+[ -d "/Users/Shared/DBngin/mysql/8.0.33/bin" ] && export PATH="/Users/Shared/DBngin/mysql/8.0.33/bin:$PATH"
 
-export PATH="$HOME/bin/scripts:$PATH"
+[ -d "$HOME/bin/scripts" ] && export PATH="$HOME/bin/scripts:$PATH"
 
-export PATH="$HOME/.composer/vendor/bin:$PATH"
+[ -d "$HOME/.composer/vendor/bin" ] && export PATH="$HOME/.composer/vendor/bin:$PATH"
 
-export PATH="$HOME/Applications/WezTerm.app/Contents/MacOS:$PATH"
+[ -d "$HOME/Applications/WezTerm.app/Contents/MacOS" ] && export PATH="$HOME/Applications/WezTerm.app/Contents/MacOS:$PATH"
 
-export PATH="$HOME/develop/flutter/bin:$PATH"
+[ -d "$HOME/develop/flutter/bin" ] && export PATH="$HOME/develop/flutter/bin:$PATH"
 
-# unset manpath so we can inherit from /etc/manpath via the `manpath` command
-export MANPATH="${MANPATH-$(manpath)}:$NPM_PACKAGES/share/man"
+# Leading colon lets `man` inherit system default manpaths without spawning `manpath`.
+[ -d "$NPM_PACKAGES/share/man" ] && export MANPATH="${MANPATH-}:$NPM_PACKAGES/share/man"
 
 # GBPN: scripts/deploy.sh stops unless `make signoff` passed on the commit
 export GBPN_REQUIRE_SIGNOFF=1
 
-# Load nvm directly.
+# Lazy-load nvm: put the default Node version on PATH immediately (~0ms) and
+# only source nvm.sh on explicit `nvm` calls or when entering a project with .nvmrc.
 NVM_DIR="$([ -z "${XDG_CONFIG_HOME-}" ] && printf %s "${HOME}/.nvm" || printf %s "${XDG_CONFIG_HOME}/nvm")"
 export NVM_DIR
-# shellcheck source=/dev/null
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+
+_nvm_add_default_to_path() {
+    [ -d "$NVM_DIR/versions/node" ] || return 0
+    [ -n "${ZSH_VERSION-}" ] && setopt local_options null_glob numeric_glob_sort
+
+    local alias_name="default" target="" candidate="" dir=""
+    local depth=0
+    while [ "$depth" -lt 5 ]; do
+        if [ -f "$NVM_DIR/alias/$alias_name" ]; then
+            IFS= read -r target < "$NVM_DIR/alias/$alias_name"
+            target="${target//$'\r'/}"
+            if [ "$target" = "lts/*" ] && [ -d "$NVM_DIR/alias/lts" ]; then
+                local lts_file=""
+                for lts_file in "$NVM_DIR/alias/lts"/*; do
+                    [ -f "$lts_file" ] && alias_name="lts/${lts_file##*/}"
+                done
+            elif [ -f "$NVM_DIR/alias/$target" ]; then
+                alias_name="$target"
+            else
+                alias_name="$target"
+                break
+            fi
+        else
+            break
+        fi
+        depth=$((depth + 1))
+    done
+
+    case "$alias_name" in
+        ""|default|system|iojs*) ;;
+        node)
+            for dir in "$NVM_DIR/versions/node"/v*/bin; do
+                [ -d "$dir" ] && candidate="$dir"
+            done
+            ;;
+        *)
+            local ver="${alias_name#v}"
+            if [ -d "$NVM_DIR/versions/node/v${ver}/bin" ]; then
+                candidate="$NVM_DIR/versions/node/v${ver}/bin"
+            else
+                for dir in "$NVM_DIR/versions/node/v${ver}"*/bin; do
+                    [ -d "$dir" ] && candidate="$dir"
+                done
+            fi
+            ;;
+    esac
+
+    [ -n "$candidate" ] && export PATH="$candidate:$PATH"
+}
+
+if [ -s "$NVM_DIR/nvm.sh" ] && ! command -v nvm >/dev/null 2>&1; then
+    _nvm_add_default_to_path
+    unset -f _nvm_add_default_to_path
+
+    _nvm_load() {
+        unset -f nvm _nvm_load 2>/dev/null || true
+        # shellcheck source=/dev/null
+        \. "$NVM_DIR/nvm.sh" --no-use
+    }
+
+    nvm() {
+        _nvm_load
+        nvm "$@"
+    }
+else
+    unset -f _nvm_add_default_to_path
+fi
 
 nvm_find_project_nvmrc() {
     local dir="$PWD"
@@ -53,6 +121,7 @@ load-nvmrc() {
 
     nvmrc_path="$(nvm_find_project_nvmrc)" || return 0
 
+    type _nvm_load >/dev/null 2>&1 && _nvm_load
     command -v nvm >/dev/null 2>&1 || return 0
 
     node_version="$(nvm version)"
@@ -69,8 +138,11 @@ add-zsh-hook chpwd load-nvmrc
 [[ -n "$(nvm_find_project_nvmrc)" ]] && load-nvmrc
 
 # misc.
-GPG_TTY=$(tty)
-export GPG_TTY
+if GPG_TTY=$(tty 2>/dev/null); then
+    export GPG_TTY
+else
+    unset GPG_TTY
+fi
 # fzf's option save/restore tries to reset the read-only `zle` option in
 # interactive shells, printing a harmless "can't change option: zle" twice.
 # Drop that cosmetic stderr noise; fzf itself still loads fine.
