@@ -6,7 +6,11 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # check jellyfin status
-status=$("$SCRIPT_DIR/jellyfin-status.sh" 2>/dev/null)
+if ! status=$("$SCRIPT_DIR/jellyfin-status.sh" 2>&1); then
+    echo "SLEEP:ERROR - failed to check Jellyfin status; refusing to suspend" >&2
+    [ -n "$status" ] && echo "$status" >&2
+    exit 1
+fi
 
 if echo "$status" | grep -qi "no one is watching"; then
     # calculate wake time based on day

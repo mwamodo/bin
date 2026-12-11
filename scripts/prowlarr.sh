@@ -19,7 +19,7 @@ URL="${PROWLARR_URL}"
 KEY="${PROWLARR_API_KEY}"
 
 api() {
-    curl -s "${URL}/api/v1/${1}?apikey=${KEY}" | jq -r "${2:-.}"
+    curl -sf -H "X-Api-Key: ${KEY}" "${URL}/api/v1/${1}" | jq -r "${2:-.}"
 }
 
 cmd="${1:-list}"
@@ -40,7 +40,8 @@ case "$cmd" in
         query="${1:-}"
         [ -z "$query" ] && { echo "Usage: $0 search <query>"; exit 1; }
         echo "🔍 Searching Prowlarr for '$query':"
-        api "search?query=$(python3 -c "import urllib.parse; print(urllib.parse.quote('$query'))")&type=search" \
+        encoded=$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))' "$query")
+        api "search?query=${encoded}&type=search" \
             '.[0:20][] | "  [\(.indexer)] \(.title) — \(.protocol) — \(.size / 1024 / 1024 / 1024 * 100 | round / 100) GB"' 2>/dev/null \
             || echo "❌ Search failed"
         ;;

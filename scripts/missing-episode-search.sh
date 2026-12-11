@@ -49,12 +49,12 @@ has_file_in_downloads() {
 
     # Search in complete downloads for show name + episode code
     local search_pattern="*${show_name}*${ep_label}*"
-    if find "$DOWNLOADS_COMPLETE" -ipath "$search_pattern" -type f 2>/dev/null | grep -q .; then
+    if [ -n "$(find "$DOWNLOADS_COMPLETE" -ipath "$search_pattern" -type f -print -quit 2>/dev/null)" ]; then
         echo "yes"
         return
     fi
     # Also try just the episode code
-    if find "$DOWNLOADS_COMPLETE" -ipath "*${ep_label}*" -type f 2>/dev/null | grep -q .; then
+    if [ -n "$(find "$DOWNLOADS_COMPLETE" -ipath "*${ep_label}*" -type f -print -quit 2>/dev/null)" ]; then
         echo "maybe"
         return
     fi
@@ -83,7 +83,7 @@ has_file_in_library() {
         return
     fi
 
-    if find "$season_dir" -type f -iname "*${ep_label}*" 2>/dev/null | grep -q .; then
+    if [ -n "$(find "$season_dir" -type f -iname "*${ep_label}*" -print -quit 2>/dev/null)" ]; then
         echo "yes"
         return
     fi
@@ -121,7 +121,7 @@ total_not_aired=0
 while IFS=$'\t' read -r series_id series_title monitored path; do
     # Filter by show name if specified
     if [ -n "$FILTER_SHOW" ]; then
-        if ! echo "$series_title" | grep -qi "$FILTER_SHOW"; then
+        if ! grep -qi -- "$FILTER_SHOW" <<< "$series_title"; then
             continue
         fi
     fi

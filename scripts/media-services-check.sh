@@ -14,13 +14,13 @@ JSON_MODE=false
 
 # Service definitions: name, URL, health endpoint, token header name, token value env var
 declare -a SERVICES=(
-    "Jellyfin|${JELLYFIN_URL}|System/Info|X-MediaBrowser-Token|JELLYFIN_API_KEY"
-    "Sonarr|${SONARR_URL}|api/v3/system/status|X-Api-Key|SONARR_API_KEY"
-    "Radarr|${RADARR_URL}|api/v3/system/status|X-Api-Key|RADARR_API_KEY"
-    "Prowlarr|${PROWLARR_URL}|api/v1/system/status|X-Api-Key|PROWLARR_API_KEY"
+    "Jellyfin|${JELLYFIN_URL:-}|System/Info|X-MediaBrowser-Token|JELLYFIN_API_KEY"
+    "Sonarr|${SONARR_URL:-}|api/v3/system/status|X-Api-Key|SONARR_API_KEY"
+    "Radarr|${RADARR_URL:-}|api/v3/system/status|X-Api-Key|RADARR_API_KEY"
+    "Prowlarr|${PROWLARR_URL:-}|api/v1/system/status|X-Api-Key|PROWLARR_API_KEY"
     "FlareSolverr|${FLARESOLVERR_URL:-http://localhost:8191}|health||"
     "Immich|${IMMICH_URL:-http://localhost:2283}|api/server/ping||"
-    "Transmission|http://${TRANSMISSION_HOST}|transmission/rpc||TRANSMISSION_AUTH"
+    "Transmission|http://${TRANSMISSION_HOST:-}|transmission/rpc||TRANSMISSION_AUTH"
     "Bookshelf|${BOOKSHELF_URL:-http://localhost:8787}|api/v1/system/status|X-Api-Key|BOOKSHELF_API_KEY"
     "CalibreWebAutomated|${CWA_URL:-http://localhost:8083}|health||"
     "BookMetadata|${RREADING_URL:-http://localhost:8788}|healthz||"
@@ -33,6 +33,11 @@ for svc in "${SERVICES[@]}"; do
     IFS='|' read -r name url endpoint header env_var <<< "$svc"
 
     # Skip if essential env var is missing
+    if [ -z "$url" ] || [ "$url" == "http://" ]; then
+        results+=("$name|MISSING_ENV|⚠️  $name: URL env not set")
+        all_ok=false
+        continue
+    fi
     if [ -n "$env_var" ]; then
         token="${!env_var:-}"
         if [ -z "$token" ]; then
@@ -49,7 +54,7 @@ for svc in "${SERVICES[@]}"; do
     fi
     if [ "$name" == "Transmission" ]; then
         # Transmission needs session handshake + POST
-        session=$(curl -s -u "$token" "$url/transmission/rpc" 2>&1 | grep -oP 'X-Transmission-Session-Id: \K[^<]+' | head -1)
+        session=$(curl -s --max-time 8 -u "$token" "$url/transmission/rpc" 2>&1 | grep -oP 'X-Transmission-Session-Id: \K[^<]+' | head -1 || true)
         if [ -z "$session" ]; then
             results+=("$name|FAIL|❌ $name: no session (wrong auth?)")
             all_ok=false

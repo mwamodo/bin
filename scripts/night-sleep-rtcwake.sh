@@ -7,9 +7,24 @@ SLEEP_MODE="mem"
 WAKE_TIME="08:30"
 DRY_RUN="${DRY_RUN:-0}"
 
-if [[ "${1:-}" == "--dry-run" ]]; then
-  DRY_RUN=1
+if (( $# > 1 )); then
+  echo "Usage: $0 [--dry-run]" >&2
+  exit 2
 fi
+
+case "${1:-}" in
+  "") ;;
+  --dry-run) DRY_RUN=1 ;;
+  -h|--help)
+    echo "Usage: $0 [--dry-run]" >&2
+    exit 0
+    ;;
+  *)
+    echo "Unknown argument: $1" >&2
+    echo "Usage: $0 [--dry-run]" >&2
+    exit 2
+    ;;
+esac
 
 log() {
   logger -t "$LOG_TAG" "$*"

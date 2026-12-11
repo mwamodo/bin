@@ -74,11 +74,13 @@ def main():
         sys.exit(1)
 
     if args.pause_all:
-        c.stop_torrent("all")
+        ids = [t.id for t in c.get_torrents()]
+        if ids:
+            c.stop_torrent(ids)
         print("Successfully paused all torrents.")
 
     if args.start_all:
-        c.start_torrent("all")
+        c.start_all()
         print("Successfully started all torrents.")
 
     if args.start:

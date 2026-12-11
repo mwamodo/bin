@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/env python3
 
 import os
 import time
@@ -35,8 +35,8 @@ elif args.user:
 else:
     raise parser.error('No user or subreddit name')
 
-gfycat = 'https://gfycat.com/cajax/get/{0}'
 redgifs = 'https://api.redgifs.com/v1/gfycats/{}'
+REQUEST_TIMEOUT = 30
 
 headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 6.1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/41.0.2228.0 Safari/537.36',
@@ -94,18 +94,8 @@ def handle_duplicate_file(filename):
                 return True
         return False
 
-def get_gfycat_url(gfycat_name):
-        response = session.get(gfycat.format(gfycat_name), headers=headers)
-
-        if response.status_code == 200:
-                response_json = response.json()
-                mp4url = response_json['gfyItem']['mp4Url']
-                return mp4url
-        else:
-                return False
-
 def get_redgifs_url(redgifs_name):
-        response = session.get(redgifs.format(redgifs_name), headers=headers)
+        response = session.get(redgifs.format(redgifs_name), headers=headers, timeout=REQUEST_TIMEOUT)
 
         if response.status_code == 200:
                 response_json = response.json()
@@ -151,7 +141,7 @@ def report_progress(start_time, downloaded_bytes, total_size, label):
                 sys.stdout.flush()
 
 def download_with_session(url, filename, chunk_size=8192, progress_label=None):
-    with session.get(url, stream=True) as response:
+    with session.get(url, stream=True, timeout=REQUEST_TIMEOUT) as response:
         response.raise_for_status()
         total_size = int(response.headers.get('content-length', 0) or 0)
         start_time = time.time()
@@ -175,39 +165,7 @@ def download_media(img_url, file_name, source, folder_name):
             safe_print('???', file_path, '????????')
         os.makedirs(file_path, exist_ok=True)
 
-        if source == 'gfycat.com':
-                gfycat_name = img_url.split('/')[-1]
-                img_url = get_gfycat_url(gfycat_name)
-                if img_url:
-                        file_suffix = os.path.splitext(img_url)[1]
-                        filename = '{}{}{}{}'.format(file_path, os.sep, file_name, file_suffix)
-                        with url_lock:
-                                if img_url in downloaded_urls:
-                                        safe_print("URL {0} already downloaded".format(img_url))
-                                        return False
-                                downloaded_urls.add(img_url)
-                        with filenames_lock:
-                                if os.path.exists(filename) or filename in filenames:
-                                        safe_print("File {0} already exists".format(filename))
-                                        downloaded_urls.discard(img_url)
-                                        return False
-                                filenames.add(filename)
-                        safe_print('\nDownloading gfycat', img_url)
-                        try:
-                                download_with_session(
-                                        img_url,
-                                        filename,
-                                        progress_label=os.path.basename(filename),
-                                )
-                                if handle_duplicate_file(filename):
-                                        return False
-                        except Exception:
-                                with filenames_lock:
-                                        filenames.discard(filename)
-                                with url_lock:
-                                        downloaded_urls.discard(img_url)
-                                raise
-        elif source == 'i.imgur.com':
+        if source == 'i.imgur.com':
                 img_url = img_url.replace('.gifv', '.mp4')
                 file_suffix = os.path.splitext(img_url)[1]
                 filename = '{}{}{}{}'.format(file_path, os.sep, file_name, file_suffix)
@@ -327,7 +285,7 @@ def request_reddit(initial_url):
         current_url = initial_url
 
         while current_url:
-                response = session.get(current_url, headers=headers)
+                response = session.get(current_url, headers=headers, timeout=REQUEST_TIMEOUT)
                 if response.status_code != 200:
                         safe_print(response)
                         break

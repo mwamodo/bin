@@ -126,6 +126,10 @@ status=$?
 set -e
 echo
 
+if [ "$status" -eq 126 ] || [ "$status" -eq 127 ]; then
+    echo "==> Test command failed to run (exit $status): ${COMMAND[*]}" >&2
+    exit 2
+fi
 if [ "$status" -ne 0 ]; then
     echo "==> The tests fail without your changes (exit $status). Check above that they fail on the assertion your fix makes pass."
     exit 0

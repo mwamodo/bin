@@ -50,28 +50,28 @@ is_suspicious() {
     filename=$(basename "$filepath")
 
     # Direct bad extension
-    if echo "$filename" | grep -qiE "\.($BAD_EXTS)$"; then
+    if grep -qiE "\.($BAD_EXTS)$" <<< "$filename"; then
         echo "bad_ext"
         return 0
     fi
 
     # Double extension: video-looking name with bad inner ext
     # e.g. Show.S01E01.1080p.WEB-DL.mkv.exe
-    if echo "$filename" | grep -qiE "\.($VIDEO_EXTS)\.[a-z0-9]+$"; then
+    if grep -qiE "\.($VIDEO_EXTS)\.[a-z0-9]+$" <<< "$filename"; then
         local inner_ext
         inner_ext=$(echo "$filename" | sed -E 's/.*\.([a-z0-9]+)$/#\1#/')
         # Check if the final extension is bad
-        if echo "$filename" | grep -qiE "\.($BAD_EXTS)$"; then
+        if grep -qiE "\.($BAD_EXTS)$" <<< "$filename"; then
             echo "double_ext"
             return 0
         fi
     fi
 
     # File with video-looking name but no known video extension
-    if echo "$filename" | grep -qiE "(S[0-9]+E[0-9]+|Season|Episode|1080p|720p|WEB-DL|BluRay|HDTV)"; then
-        if ! echo "$filename" | grep -qiE "\.($VIDEO_EXTS)$"; then
+    if grep -qiE "(S[0-9]+E[0-9]+|Season|Episode|1080p|720p|WEB-DL|BluRay|HDTV)" <<< "$filename"; then
+        if ! grep -qiE "\.($VIDEO_EXTS)$" <<< "$filename"; then
             # But it might be a subtitle, nfo, sample, etc.
-            if echo "$filename" | grep -qiE "\.(srt|sub|ass|ssa|nfo|txt|jpg|png|sfv|md5|par2|torrent|url)$"; then
+            if grep -qiE "\.(srt|sub|ass|ssa|nfo|txt|jpg|png|sfv|md5|par2|torrent|url)$" <<< "$filename"; then
                 return 1
             fi
             echo "no_video_ext"

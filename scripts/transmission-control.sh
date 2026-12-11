@@ -35,41 +35,41 @@ fi
 if [ "$TARGET" == "all" ]; then
     if [ "$ACTION" == "pause" ]; then
         METHOD="torrent-stop"
-    else
+        echo "⏸️  Pausing all torrents..."
+    elif [ "$ACTION" == "resume" ]; then
         METHOD="torrent-start"
+        echo "▶️  Resuming all torrents..."
+    else
+        echo "❌ 'toggle' requires a specific torrent ID (use 'pause all' or 'resume all')" >&2
+        exit 1
     fi
     JSON="{\"method\":\"$METHOD\",\"arguments\":{}}"
-    echo "⏸️  Pausing all torrents..."
-    [ "$ACTION" == "resume" ] && echo "▶️  Resuming all torrents..."
 elif [ -n "$TARGET" ]; then
     if [ "$ACTION" == "pause" ]; then
         METHOD="torrent-stop"
+        echo "⏸️  Pausing torrent $TARGET..."
     elif [ "$ACTION" == "resume" ]; then
         METHOD="torrent-start"
+        echo "▶️  Resuming torrent $TARGET..."
     else
         # Toggle - check current status first
         STATUS=$(curl -s -u "$AUTH" -H "X-Transmission-Session-Id: $SESSION" \
             "http://$HOST/transmission/rpc" \
             -d "{\"method\":\"torrent-get\",\"arguments\":{\"ids\":[$TARGET],\"fields\":[\"status\"]}}" 2>/dev/null | \
-            jq -r '.arguments.torrents[0].status')
+            jq -r '.arguments.torrents[0].status // empty')
+        if [ -z "$STATUS" ]; then
+            echo "❌ Torrent $TARGET not found" >&2
+            exit 1
+        fi
         if [ "$STATUS" == "0" ]; then
             METHOD="torrent-start"
-            ACTION="resume"
             echo "▶️  Resuming torrent $TARGET..."
         else
             METHOD="torrent-stop"
-            ACTION="pause"
             echo "⏸️  Pausing torrent $TARGET..."
         fi
-        JSON="{\"method\":\"$METHOD\",\"arguments\":{\"ids\":[$TARGET]}}"
-        curl -s -u "$AUTH" -H "X-Transmission-Session-Id: $SESSION" \
-            "http://$HOST/transmission/rpc" -d "$JSON" > /dev/null
-        echo "✅ Done"
-        exit 0
     fi
     JSON="{\"method\":\"$METHOD\",\"arguments\":{\"ids\":[$TARGET]}}"
-    [ "$ACTION" == "pause" ] && echo "⏸️  Pausing torrent $TARGET..."
-    [ "$ACTION" == "resume" ] && echo "▶️  Resuming torrent $TARGET..."
 else
     echo "❌ Please specify a torrent ID or 'all'"
     exit 1
@@ -84,4 +84,5 @@ if echo "$RESPONSE" | jq -e 'select(.result == "success")' > /dev/null 2>&1; the
 else
     echo "❌ Failed"
     echo "$RESPONSE" | jq -r '.result' 2>/dev/null
+    exit 1
 fi

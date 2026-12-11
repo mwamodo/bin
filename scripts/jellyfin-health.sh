@@ -51,8 +51,8 @@ case "$cmd" in
 
     devices)
         echo "📱 Known Devices:"
-        api "Devices" '.Items[] | "  \(.Name) — last seen: \(.DateLastActivity // "never") — user: \(.LastUserName // "—")"' 2>/dev/null \
-            | head -20 || echo "  (failed to fetch devices)"
+        api "Devices" '.Items[:20][] | "  \(.Name) — last seen: \(.DateLastActivity // "never") — user: \(.LastUserName // "—")"' 2>/dev/null \
+            || echo "  (failed to fetch devices)"
         ;;
 
     transcodes)

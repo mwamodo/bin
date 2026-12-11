@@ -119,7 +119,7 @@ while IFS= read -r line; do
         else
             # Downloading but 0 speed
             trackers=$(echo "$line" | jq -r '[.trackerStats[].lastAnnounceResult] | join(", ")')
-            seeders=$(echo "$line" | jq -r '[.trackerStats[].seederCount] | add // 0')
+            seeders=$(echo "$line" | jq -r '[.trackerStats[].seederCount | select(. >= 0)] | add // 0')
             stalled+=("[$id] $name | $pct% | 0 B/s | peers=$peers | seeders=$seeders | trackers: $trackers")
         fi
     elif [ "$status" == "0" ]; then
