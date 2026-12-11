@@ -13,28 +13,33 @@ return {
         },
       }
 
-      -- AppleInterfaceStyle is 'Dark' in dark mode and unset (non-zero exit) in light mode
-      local function system_background()
-        local appearance = vim.fn.system('defaults read -g AppleInterfaceStyle 2>/dev/null'):gsub('%s+', '')
-        return appearance == 'Dark' and 'dark' or 'light'
-      end
-
-      -- Setting `background` reloads the colorscheme, which picks the matching flavour
-      local function sync_background()
-        local background = system_background()
-        if vim.o.background ~= background then
-          vim.o.background = background
+      if vim.fn.has 'mac' == 1 then
+        -- AppleInterfaceStyle is 'Dark' in dark mode and unset (non-zero exit) in light mode
+        local function apply_background(stdout)
+          local background = (stdout or ''):gsub('%s+', '') == 'Dark' and 'dark' or 'light'
+          if vim.o.background ~= background then
+            vim.o.background = background
+          end
         end
+
+        local initial = vim.fn.system 'defaults read -g AppleInterfaceStyle 2>/dev/null'
+        vim.o.background = initial:gsub('%s+', '') == 'Dark' and 'dark' or 'light'
+        vim.cmd.colorscheme 'catppuccin'
+
+        -- Pick up system appearance changes while nvim is open without blocking the UI
+        vim.api.nvim_create_autocmd('FocusGained', {
+          group = vim.api.nvim_create_augroup('system-appearance', { clear = true }),
+          callback = function()
+            vim.system({ 'defaults', 'read', '-g', 'AppleInterfaceStyle' }, { text = true }, function(res)
+              vim.schedule(function()
+                apply_background(res.stdout)
+              end)
+            end)
+          end,
+        })
+      else
+        vim.cmd.colorscheme 'catppuccin'
       end
-
-      vim.o.background = system_background()
-      vim.cmd.colorscheme 'catppuccin'
-
-      -- Pick up system appearance changes while nvim is open
-      vim.api.nvim_create_autocmd('FocusGained', {
-        group = vim.api.nvim_create_augroup('system-appearance', { clear = true }),
-        callback = sync_background,
-      })
     end,
   },
 }

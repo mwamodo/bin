@@ -34,12 +34,12 @@ vim.keymap.set('n', '<C-k>', '<C-w><C-k>', { desc = 'Move focus to the upper win
 
 -- Highlight when yanking (copying) text
 --  Try it with `yap` in normal mode
---  See `:help vim.highlight.on_yank()`
+--  See `:help vim.hl.on_yank()`
 vim.api.nvim_create_autocmd('TextYankPost', {
   desc = 'Highlight when yanking (copying) text',
   group = vim.api.nvim_create_augroup('kickstart-highlight-yank', { clear = true }),
   callback = function()
-    vim.highlight.on_yank()
+    vim.hl.on_yank()
   end,
 })
 
@@ -55,5 +55,5 @@ vim.keymap.set('v', '<M-Up>', ":m '<-2<CR>gv=gv", { noremap = true })
 vim.keymap.set('i', ';;', '<Esc>A;')
 vim.keymap.set('i', ',,', '<Esc>A,')
 
--- Duplicate line below
-vim.keymap.set('n', '<Leader>d', 'yy p', { noremap = true })
+-- Duplicate line below without touching registers/clipboard
+vim.keymap.set('n', '<leader>y', '<cmd>t.<CR>', { desc = 'Duplicate line below' })

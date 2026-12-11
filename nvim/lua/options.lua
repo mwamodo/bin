@@ -71,9 +71,6 @@ vim.opt.termguicolors = true
 -- Ask for confirmations instead of erroring
 vim.opt.confirm = true
 
--- Persist undo
-vim.opt.undofile = true
-
 -- Automatically save backups and keep them out of the current directory
 vim.opt.backup = true
 vim.opt.backupdir:remove '.'
