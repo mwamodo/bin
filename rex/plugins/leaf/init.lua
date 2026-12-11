@@ -324,6 +324,142 @@ function M.setup(opts)
     end,
   }
 
+  -- The simulator pane runs on macOS only, and only once `leaf sim install`
+  -- has downloaded its 3D iPhones and set `[simulator] enabled = true` in
+  -- leaf's config. Until then the palette offers the install instead; after
+  -- it, leaf has Rex reload this file.
+  local function on_mac()
+    local file = io.open("/System/Library/CoreServices/SystemVersion.plist", "r")
+    if file == nil then return false end
+    file:close()
+    return true
+  end
+
+  -- Asks leaf, which reads config.toml with its own TOML parser, so any
+  -- way of writing `[simulator] enabled = true` counts the same here.
+  local function simulator_enabled()
+    local result = rex.exec(argv("config", "--simulator"), { env = env, timeout = 5 })
+    return result ~= nil and result.ok and (result.stdout or ""):match("^%s*true") ~= nil
+  end
+
+  local function open_simulator(ctx, udid)
+    -- Rex closes command panes when their program exits. Leave a failed
+    -- launch visible so the person can read the error before dismissing it.
+    local command = { "/bin/sh", "-c", [[
+"$@"
+status=$?
+if [ "$status" -ne 0 ]; then
+  printf '\nPress Enter to close.'
+  read -r _
+fi
+exit "$status"
+]], "leaf-sim-open" }
+    for _, word in ipairs(argv("sim", "open", udid)) do command[#command + 1] = word end
+    open_pane(ctx, "simulator", command, cwd(ctx))
+  end
+
+  if on_mac() and simulator_enabled() then
+    rex.action{
+      name = "leaf_simulator",
+      title = "Leaf: Open Simulator…",
+      description = "Pick an installed iOS or Android simulator and open it on a 3D phone in a pane beside"
+        .. " this one. Your agent can tap, swipe and type on it with `leaf sim`.",
+      category = "Leaf",
+      keywords = "leaf simulator ios iphone xcode android emulator adb device app simctl 3d",
+      args = { udid = "string?" },
+      run = function(ctx, args)
+        if ctx.server ~= nil then
+          error("leaf: simulators run on this Mac, so they aren't available in a session on a remote host.", 0)
+        end
+        local udid = args and args.udid
+        if udid == nil or udid == "" then
+          if not can_ask() then
+            error("leaf: picking a simulator needs Rex 17 or later. Run `leaf sim list`, then"
+              .. " `leaf sim open <udid>` in a pane.", 0)
+          end
+          local items, err = leaf_json("sim", "--list")
+          if items == nil then error("leaf: couldn't list simulators: " .. tostring(err), 0) end
+          if #items == 0 then
+            error("leaf: no supported simulators are installed. Create an iPhone Duo, iPhone 18 Pro Max"
+              .. " or iPhone 17 Pro Max in Xcode, or create an Android phone in Android Studio’s Device Manager.", 0)
+          end
+          local picked, reason = ask{
+            title = "Open simulator",
+            placeholder = "Search iOS and Android simulators",
+            items = items,
+          }
+          if reason == "fallback" then
+            error("leaf: Rex couldn't show the simulator picker. Run `leaf sim list`, then"
+              .. " `leaf sim open <udid>` in a pane.", 0)
+          end
+          if type(picked) ~= "string" then return end
+          udid = picked
+        end
+        open_simulator(ctx, udid)
+      end,
+    }
+
+    rex.action{
+      name = "leaf_android_simulator",
+      title = "Leaf: Open Android Simulator",
+      description = "Open an Android emulator on a 3D phone in a pane beside this one."
+        .. " Your agent can tap, swipe and type on it with `leaf sim`.",
+      category = "Leaf",
+      keywords = "leaf simulator android emulator adb pixel galaxy device app 3d",
+      run = function(ctx)
+        if ctx.server ~= nil then
+          error("leaf: simulators run on this Mac, so they aren't available in a session on a remote host.", 0)
+        end
+        local items, err = leaf_json("sim", "--list")
+        if items == nil then error("leaf: couldn't list simulators: " .. tostring(err), 0) end
+        local android = {}
+        for _, item in ipairs(items) do
+          if type(item.id) == "string" and item.id:sub(1, 8) == "android-" then
+            android[#android + 1] = item
+          end
+        end
+        if #android == 0 then
+          error("leaf: no Android phone emulator is installed. Create a phone in Android Studio’s Device Manager,"
+            .. " then run Leaf: Open Android Simulator again.", 0)
+        end
+        if #android == 1 then
+          open_simulator(ctx, android[1].id)
+          return
+        end
+        local picked, reason = ask{
+          title = "Open Android simulator",
+          placeholder = "Search Android simulators",
+          items = android,
+        }
+        if reason == "fallback" then
+          error("leaf: Rex couldn't show the Android simulator picker. Run `leaf sim list`, then"
+            .. " `leaf sim open <id>` in a pane.", 0)
+        end
+        if type(picked) == "string" then open_simulator(ctx, picked) end
+      end,
+    }
+  elseif on_mac() then
+    rex.action{
+      name = "leaf_simulator_install",
+      title = "Leaf: Install Simulator…",
+      description = "Choose iPhone (iOS) or Android and download its 3D phone models."
+        .. " Leaf: Open Simulator… appears here after install.",
+      category = "Leaf",
+      keywords = "leaf simulator ios iphone xcode android emulator install download 3d models",
+      run = function(ctx)
+        if ctx.server ~= nil then
+          error("leaf: simulators run on this Mac, so they aren't available in a session on a remote host.", 0)
+        end
+        -- Kept open after leaf exits, so its last words can be read.
+        local command = { "/bin/sh", "-c",
+          '"$@"; status=$?; printf \'\\nPress enter to close.\'; read -r _; exit $status',
+          "leaf-sim-install" }
+        for _, word in ipairs(argv("sim", "install")) do command[#command + 1] = word end
+        open_pane(ctx, "simulator install", command, cwd(ctx))
+      end,
+    }
+  end
+
   rex.action{
     name = "leaf_open",
     title = "Leaf: Open Document…",
@@ -348,6 +484,18 @@ function M.setup(opts)
         end
       end
       place(ctx, target:match("([^/]+)$") or "leaf", "open", target)
+    end,
+  }
+
+  rex.action{
+    name = "leaf_board",
+    title = "Leaf: Open Whiteboard",
+    description = "Start a new whiteboard in this pane's folder (beside it when busy)."
+      .. " Press @ on the board to ask your agent to draw.",
+    category = "Leaf",
+    keywords = "leaf whiteboard board excalidraw sketch draw diagram canvas",
+    run = function(ctx)
+      place(ctx, "board", "board")
     end,
   }
 
@@ -442,9 +590,9 @@ function M.setup(opts)
     name = "leaf_agent",
     title = "Leaf: Choose Agent…",
     description = "Pick which installed agent CLI gets questions about a selection in a Leaf"
-      .. " document or diff. Its open pane gets them; with none open, leaf starts it beside.",
+      .. " document or diff. If the agent can start with a question, Leaf can open it in a new split.",
     category = "Leaf",
-    keywords = "leaf agent claude codex opencode gemini grok pi cursor default send ask picker",
+    keywords = "leaf agent claude codex opencode gemini agy antigravity grok pi cursor default send ask picker",
     run = function(ctx)
       if ctx.server == nil then
         local picked, reason = ask_from("agents", {
@@ -465,6 +613,31 @@ function M.setup(opts)
     end,
   }
 
+  rex.action{
+    name = "leaf_reader_font",
+    title = "Leaf: Reader Font…",
+    description = "Choose an installed font for reading documents in Leaf.",
+    category = "Leaf",
+    keywords = "leaf reader font typeface typography terminal",
+    run = function(ctx)
+      if ctx.server == nil then
+        local picked, reason = ask_from("font", {
+          title = "Reader font",
+          placeholder = "Search installed fonts",
+        })
+        if picked ~= nil then
+          local result = rex.exec(argv("font", "select", picked), { env = env, timeout = 15 })
+          if result == nil or not result.ok then
+            error((result and result.stderr) or "leaf: couldn't save the reader font", 0)
+          end
+          return
+        end
+        if reason ~= "fallback" then return end
+      end
+      popover(ctx, "Reader font", pane_command(ctx, "font", "--pick"), cwd(ctx))
+    end,
+  }
+
   -- While a document or a diff is open --------------------------------------------
   --
   -- Rex can't hide an action per pane, so these are only defined while leaf
@@ -482,6 +655,30 @@ function M.setup(opts)
 
   local open = open_kinds()
 
+  -- Rex's palette has no checkbox, so the title says whether the page is
+  -- drawn edge to edge. `leaf browser bar toggle` saves the choice, every
+  -- open browser pane picks it up, and leaf reloads this config so the
+  -- title follows. Off unless leaf says it's on.
+  local minimal_bar = open.minimal == true
+  rex.action{
+    name = "leaf_browser_bar",
+    title = minimal_bar and "Leaf: Minimal Address Bar ✓" or "Leaf: Minimal Address Bar (Off)",
+    description = minimal_bar
+      and "The address bar stays hidden until the pointer is at the top of the page, or you press cmd+l."
+        .. " Run to show it all the time."
+      or "The address bar is always visible. Run to hide it until the pointer is at the top of the page.",
+    category = "Leaf",
+    keywords = "leaf browser address bar url chrome toolbar hide hover minimal compact omnibox",
+    run = function()
+      -- Detached: switching reloads this config, which would stop a command
+      -- this action is still waiting on.
+      local _, err = rex.exec.start(argv("browser", "bar", "toggle"), { env = env, detach = true })
+      if err ~= nil then
+        error("leaf: couldn't switch the address bar (" .. tostring(err) .. "). It is unchanged.", 0)
+      end
+    end,
+  }
+
   if open.document or open.diff then
     rex.action{
       name = "leaf_ask",
@@ -490,7 +687,7 @@ function M.setup(opts)
         .. " the file, the page or side, the line numbers and the lines around it."
         .. " Without question, leaf asks you to type one. In leaf itself: @ or ctrl+enter.",
       category = "Leaf",
-      keywords = "leaf agent claude codex grok pi selection ask quote explain diff",
+      keywords = "leaf agent claude codex agy antigravity grok pi selection ask quote explain diff",
       args = { question = "string?" },
       run = function(ctx, args)
         local question = args.question or ""

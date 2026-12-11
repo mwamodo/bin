@@ -51,7 +51,7 @@ rex.bind('ctrl+a>s', 'open_project')
 -- stylua: ignore start
 -- >>> leaf >>>
 -- Managed by `leaf rex install`; `leaf rex uninstall` removes it.
--- plugin: 574a512c29e0d37d
+-- plugin: 554ba29dc31ce113
 dofile("/Users/mwamodo/.config/rex/plugins/leaf/init.lua").setup({ bin = { "/opt/homebrew/bin/leaf" } })
 -- open: idle classic
 -- <<< leaf <<<
