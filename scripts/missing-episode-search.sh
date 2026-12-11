@@ -12,8 +12,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=.env
-[ -f "$SCRIPT_DIR/.env" ] && source "$SCRIPT_DIR/.env"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+load_scripts_env "$SCRIPT_DIR/.env"
 
 SONARR_URL="${SONARR_URL}"
 SONARR_KEY="${SONARR_API_KEY}"

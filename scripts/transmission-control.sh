@@ -4,11 +4,9 @@
 # Usage: ./transmission-control.sh <pause|resume|toggle> [torrent-id|all]
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=.env
-[ -f "$SCRIPT_DIR/.env" ] && source "$SCRIPT_DIR/.env"
-
-HOST="${TRANSMISSION_HOST}"
-AUTH="${TRANSMISSION_AUTH}"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+load_scripts_env "$SCRIPT_DIR/.env"
 
 if [ -z "$1" ] || [[ ! "$1" =~ ^(pause|resume|toggle)$ ]]; then
     echo "Usage: $0 <pause|resume|toggle> [torrent-id|all]"
@@ -24,7 +22,7 @@ ACTION="$1"
 TARGET="${2:-}"
 
 # Get session ID
-SESSION=$(curl -s -u "$AUTH" "http://$HOST/transmission/rpc" 2>&1 | grep -oP 'X-Transmission-Session-Id: \K[^<]+' | head -1)
+SESSION=$(transmission_get_session)
 
 if [ -z "$SESSION" ]; then
     echo "❌ Failed to get session ID"
@@ -53,9 +51,7 @@ elif [ -n "$TARGET" ]; then
         echo "▶️  Resuming torrent $TARGET..."
     else
         # Toggle - check current status first
-        STATUS=$(curl -s -u "$AUTH" -H "X-Transmission-Session-Id: $SESSION" \
-            "http://$HOST/transmission/rpc" \
-            -d "{\"method\":\"torrent-get\",\"arguments\":{\"ids\":[$TARGET],\"fields\":[\"status\"]}}" 2>/dev/null | \
+        STATUS=$(transmission_rpc "$SESSION" "{\"method\":\"torrent-get\",\"arguments\":{\"ids\":[$TARGET],\"fields\":[\"status\"]}}" | \
             jq -r '.arguments.torrents[0].status // empty')
         if [ -z "$STATUS" ]; then
             echo "❌ Torrent $TARGET not found" >&2
@@ -76,8 +72,7 @@ else
 fi
 
 # Execute
-RESPONSE=$(curl -s -u "$AUTH" -H "X-Transmission-Session-Id: $SESSION" \
-    "http://$HOST/transmission/rpc" -d "$JSON")
+RESPONSE=$(transmission_rpc "$SESSION" "$JSON")
 
 if echo "$RESPONSE" | jq -e 'select(.result == "success")' > /dev/null 2>&1; then
     echo "✅ Done"

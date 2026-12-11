@@ -4,8 +4,9 @@
 # Usage: ./transmission-remove.sh <torrent-id> [--delete-data]
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=.env
-[ -f "$SCRIPT_DIR/.env" ] && source "$SCRIPT_DIR/.env"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+load_scripts_env "$SCRIPT_DIR/.env"
 
 if [ -z "$1" ]; then
     echo "Usage: $0 <torrent-id> [--delete-data]"
@@ -14,8 +15,6 @@ if [ -z "$1" ]; then
     exit 1
 fi
 
-HOST="${TRANSMISSION_HOST}"
-AUTH="${TRANSMISSION_AUTH}"
 TORRENT_ID="$1"
 DELETE_DATA=false
 
@@ -24,7 +23,7 @@ if [ "$2" == "--delete-data" ]; then
 fi
 
 # Get session ID
-SESSION=$(curl -s -u "$AUTH" "http://$HOST/transmission/rpc" 2>&1 | grep -oP 'X-Transmission-Session-Id: \K[^<]+' | head -1)
+SESSION=$(transmission_get_session)
 
 if [ -z "$SESSION" ]; then
     echo "❌ Failed to get session ID"
@@ -32,9 +31,7 @@ if [ -z "$SESSION" ]; then
 fi
 
 # Remove torrent
-RESPONSE=$(curl -s -u "$AUTH" -H "X-Transmission-Session-Id: $SESSION" \
-    "http://$HOST/transmission/rpc" \
-    -d "{\"method\":\"torrent-remove\",\"arguments\":{\"ids\":[$TORRENT_ID],\"delete-local-data\":$DELETE_DATA}}" 2>/dev/null)
+RESPONSE=$(transmission_rpc "$SESSION" "{\"method\":\"torrent-remove\",\"arguments\":{\"ids\":[$TORRENT_ID],\"delete-local-data\":$DELETE_DATA}}")
 
 # Check result
 if echo "$RESPONSE" | jq -e 'select(.result == "success")' > /dev/null 2>&1; then

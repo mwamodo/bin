@@ -12,8 +12,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=.env
-[ -f "$SCRIPT_DIR/.env" ] && source "$SCRIPT_DIR/.env"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+load_scripts_env "$SCRIPT_DIR/.env"
 
 DOWNLOADS_ROOT="${DOWNLOADS_DIR:-/mnt/DRIVE_A/Downloads}"
 INCOMPLETE_DIR="$DOWNLOADS_ROOT/incomplete"
@@ -33,24 +34,11 @@ while [ $# -gt 0 ]; do
 done
 
 # ── helpers ───────────────────────────────────────────────────────
-human_bytes() {
-    local bytes="$1"
-    if command -v numfmt >/dev/null 2>&1; then
-        numfmt --to=iec-i --suffix=B "$bytes" 2>/dev/null || echo "${bytes}B"
-    else
-        echo "${bytes}B"
-    fi
-}
-
 get_torrent_paths() {
-    local host="${TRANSMISSION_HOST}"
-    local auth="${TRANSMISSION_AUTH}"
     local session
-    session=$(curl -s -u "$auth" "http://$host/transmission/rpc" 2>&1 | grep -oP 'X-Transmission-Session-Id: \K[^<]+' | head -1)
+    session=$(transmission_get_session)
     [ -z "$session" ] && { echo ""; return; }
-    curl -s -u "$auth" -H "X-Transmission-Session-Id: $session" \
-        "http://$host/transmission/rpc" \
-        -d '{"method":"torrent-get","arguments":{"fields":["id","name","downloadDir","percentDone","status"]}}' 2>/dev/null | \
+    transmission_rpc "$session" '{"method":"torrent-get","arguments":{"fields":["id","name","downloadDir","percentDone","status"]}}' | \
         jq -r '.arguments.torrents[] | "\(.id)|\(.name)|\(.downloadDir)|\(.percentDone)|\(.status)"'
 }
 

@@ -11,38 +11,21 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=.env
-[ -f "$SCRIPT_DIR/.env" ] && source "$SCRIPT_DIR/.env"
-
-HOST="${TRANSMISSION_HOST}"
-AUTH="${TRANSMISSION_AUTH}"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+load_scripts_env "$SCRIPT_DIR/.env"
 
 # ── helpers ───────────────────────────────────────────────────────
-get_session() {
-    curl -s -u "$AUTH" "http://$HOST/transmission/rpc" 2>&1 | grep -oP 'X-Transmission-Session-Id: \K[^<]+' | head -1
-}
-
 torrent_get() {
     local fields="$1"
     local ids="${2:-}"
     local id_json=""
     [ -n "$ids" ] && id_json='"ids":['"$ids"'],'
-    curl -s -u "$AUTH" -H "X-Transmission-Session-Id: $SESSION" \
-        "http://$HOST/transmission/rpc" \
-        -d "{\"method\":\"torrent-get\",\"arguments\":{${id_json}\"fields\":[$fields]}}" 2>/dev/null
-}
-
-human_bytes() {
-    local bytes="$1"
-    if command -v numfmt >/dev/null 2>&1; then
-        numfmt --to=iec-i --suffix=B "$bytes" 2>/dev/null || echo "${bytes}B"
-    else
-        echo "${bytes}B"
-    fi
+    transmission_rpc "$SESSION" "{\"method\":\"torrent-get\",\"arguments\":{${id_json}\"fields\":[$fields]}}"
 }
 
 # ── main ──────────────────────────────────────────────────────────
-SESSION=$(get_session)
+SESSION=$(transmission_get_session)
 if [ -z "$SESSION" ]; then
     echo "❌ Failed to get Transmission session ID"
     exit 1

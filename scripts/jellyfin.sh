@@ -13,14 +13,15 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=.env
-[ -f "$SCRIPT_DIR/.env" ] && source "$SCRIPT_DIR/.env"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+load_scripts_env "$SCRIPT_DIR/.env"
 
 URL="${JELLYFIN_URL}"
 KEY="${JELLYFIN_API_KEY}"
 
 api() {
-    curl -s "${URL}/${1}" -H "X-MediaBrowser-Token: ${KEY}" | jq -r "${2:-.}"
+    jellyfin_api "$1" "${2:-.}"
 }
 
 # POST to a Jellyfin path and fail if the response is not 2xx.
@@ -68,7 +69,7 @@ case "$cmd" in
     search)
         query="${1:-}"
         [ -z "$query" ] && { echo "Usage: $0 search <query>"; exit 1; }
-        q_enc=$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))' "$query")
+        q_enc=$(url_encode "$query")
         echo "🔍 Searching Jellyfin for '$query':"
         items=$(api "Items?searchTerm=${q_enc}&recursive=true&includeItemTypes=Movie,Series,Episode" \
             '.Items[] | "  [\(.Id)] \(.Type): \(.Name) (\(.ProductionYear // "?")" + (if .SeriesName then " — S\(.ParentIndexNumber)E\(.IndexNumber)" else "" end)' 2>/dev/null)

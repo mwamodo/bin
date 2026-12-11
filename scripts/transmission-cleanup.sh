@@ -3,14 +3,12 @@
 # Remove all completed torrents (keeps the downloaded files)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=.env
-[ -f "$SCRIPT_DIR/.env" ] && source "$SCRIPT_DIR/.env"
-
-HOST="${TRANSMISSION_HOST}"
-AUTH="${TRANSMISSION_AUTH}"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+load_scripts_env "$SCRIPT_DIR/.env"
 
 # Get session ID
-SESSION=$(curl -s -u "$AUTH" "http://$HOST/transmission/rpc" 2>&1 | grep -oP 'X-Transmission-Session-Id: \K[^<]+' | head -1)
+SESSION=$(transmission_get_session)
 
 if [ -z "$SESSION" ]; then
     echo "❌ Failed to get session ID"
@@ -18,9 +16,7 @@ if [ -z "$SESSION" ]; then
 fi
 
 # Get completed torrents (100% done)
-COMPLETED=$(curl -s -u "$AUTH" -H "X-Transmission-Session-Id: $SESSION" \
-    "http://$HOST/transmission/rpc" \
-    -d '{"method":"torrent-get","arguments":{"fields":["id","name","percentDone"]}}' 2>/dev/null | \
+COMPLETED=$(transmission_rpc "$SESSION" '{"method":"torrent-get","arguments":{"fields":["id","name","percentDone"]}}' | \
     jq -r '.arguments.torrents[] | select(.percentDone == 1) | "\(.id)|\(.name)"')
 
 if [ -z "$COMPLETED" ]; then
@@ -31,9 +27,7 @@ fi
 # Remove each completed torrent (keep files)
 echo "🗑️  Removing completed torrents..."
 echo "$COMPLETED" | while IFS='|' read -r id name; do
-    RESPONSE=$(curl -s -u "$AUTH" -H "X-Transmission-Session-Id: $SESSION" \
-        "http://$HOST/transmission/rpc" \
-        -d "{\"method\":\"torrent-remove\",\"arguments\":{\"ids\":[$id],\"delete-local-data\":false}}" 2>/dev/null)
+    RESPONSE=$(transmission_rpc "$SESSION" "{\"method\":\"torrent-remove\",\"arguments\":{\"ids\":[$id],\"delete-local-data\":false}}")
     
     if echo "$RESPONSE" | jq -e 'select(.result == "success")' > /dev/null 2>&1; then
         echo "   ✅ Removed [$id] $name"

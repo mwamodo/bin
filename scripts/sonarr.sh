@@ -13,14 +13,15 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=.env
-[ -f "$SCRIPT_DIR/.env" ] && source "$SCRIPT_DIR/.env"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+load_scripts_env "$SCRIPT_DIR/.env"
 
 URL="${SONARR_URL}"
 KEY="${SONARR_API_KEY}"
 
 api() {
-    curl -sf -H "X-Api-Key: ${KEY}" "${URL}/api/v3/${1}" | jq -r "${2:-.}"
+    arr_api "$URL" "$KEY" "api/v3" "$1" "${2:-.}"
 }
 
 cmd="${1:-list}"
@@ -36,7 +37,7 @@ case "$cmd" in
         title="${1:-}"
         [ -z "$title" ] && { echo "Usage: $0 search <title>"; exit 1; }
         echo "🔍 Searching Sonarr for '$title':"
-        encoded=$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))' "$title")
+        encoded=$(url_encode "$title")
         api "series/lookup?term=${encoded}" \
             '.[:10][] | "  [\(.tvdbId)] \(.title) (\(.year)) — \(.seasons | length) seasons — \(.overview[0:80])..."' 2>/dev/null \
             || echo "❌ Search failed"

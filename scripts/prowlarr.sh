@@ -12,14 +12,15 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=.env
-[ -f "$SCRIPT_DIR/.env" ] && source "$SCRIPT_DIR/.env"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+load_scripts_env "$SCRIPT_DIR/.env"
 
 URL="${PROWLARR_URL}"
 KEY="${PROWLARR_API_KEY}"
 
 api() {
-    curl -sf -H "X-Api-Key: ${KEY}" "${URL}/api/v1/${1}" | jq -r "${2:-.}"
+    arr_api "$URL" "$KEY" "api/v1" "$1" "${2:-.}"
 }
 
 cmd="${1:-list}"
@@ -40,7 +41,7 @@ case "$cmd" in
         query="${1:-}"
         [ -z "$query" ] && { echo "Usage: $0 search <query>"; exit 1; }
         echo "🔍 Searching Prowlarr for '$query':"
-        encoded=$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))' "$query")
+        encoded=$(url_encode "$query")
         api "search?query=${encoded}&type=search" \
             '.[0:20][] | "  [\(.indexer)] \(.title) — \(.protocol) — \(.size / 1024 / 1024 / 1024 * 100 | round / 100) GB"' 2>/dev/null \
             || echo "❌ Search failed"

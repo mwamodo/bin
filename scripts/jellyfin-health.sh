@@ -13,16 +13,14 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=.env
-[ -f "$SCRIPT_DIR/.env" ] && source "$SCRIPT_DIR/.env"
-
-URL="${JELLYFIN_URL}"
-KEY="${JELLYFIN_API_KEY}"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+load_scripts_env "$SCRIPT_DIR/.env"
 
 cmd="${1:-sessions}"
 
 api() {
-    curl -s "${URL}/${1}" -H "X-MediaBrowser-Token: ${KEY}" 2>/dev/null | jq -r "${2:-.}"
+    jellyfin_api "$1" "${2:-.}" 2>/dev/null
 }
 
 case "$cmd" in

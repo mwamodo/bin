@@ -6,8 +6,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=.env
-[ -f "$SCRIPT_DIR/.env" ] && source "$SCRIPT_DIR/.env"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+load_scripts_env "$SCRIPT_DIR/.env"
 
 JSON_MODE=false
 [ "${1:-}" == "--json" ] && JSON_MODE=true
@@ -54,7 +55,7 @@ for svc in "${SERVICES[@]}"; do
     fi
     if [ "$name" == "Transmission" ]; then
         # Transmission needs session handshake + POST
-        session=$(curl -s --max-time 8 -u "$token" "$url/transmission/rpc" 2>&1 | grep -oP 'X-Transmission-Session-Id: \K[^<]+' | head -1 || true)
+        session=$(transmission_get_session "${url#http://}" "$token")
         if [ -z "$session" ]; then
             results+=("$name|FAIL|❌ $name: no session (wrong auth?)")
             all_ok=false

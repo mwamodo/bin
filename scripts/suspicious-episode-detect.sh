@@ -12,8 +12,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=.env
-[ -f "$SCRIPT_DIR/.env" ] && source "$SCRIPT_DIR/.env"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+load_scripts_env "$SCRIPT_DIR/.env"
 
 DOWNLOADS_COMPLETE="${DOWNLOADS_COMPLETE:-/mnt/DRIVE_A/Downloads/complete}"
 TV_LIBRARY="${TV_LIBRARY_DIR:-/mnt/DRIVE_B/TV}"
