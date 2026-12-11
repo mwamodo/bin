@@ -71,16 +71,19 @@ Reference these guidelines when:
 - `ui-pressable` - Use Pressable over TouchableOpacity
 - `ui-safe-area-scroll` - Handle safe areas in ScrollViews
 - `ui-scrollview-content-inset` - Use contentInset for headers
+- `scroll-position-no-state` - Never track scroll position in useState
 - `ui-menus` - Use native context menus
 - `ui-native-modals` - Use native modals when possible
 - `ui-measure-views` - Use onLayout, not measure()
 - `ui-styling` - Use StyleSheet.create or Nativewind
+- `design-system-compound-components` - Use compound components over polymorphic children
 
 ### 5. State Management (MEDIUM)
 
 - `react-state-minimize` - Minimize state subscriptions
 - `react-state-dispatcher` - Use dispatcher pattern for callbacks
 - `react-state-fallback` - Show fallback on first render
+- `state-ground-truth` - State must represent ground truth, not derived visual values
 - `react-compiler-destructure-functions` - Destructure for React Compiler
 - `react-compiler-reanimated-shared-values` - Handle shared values with compiler
 
