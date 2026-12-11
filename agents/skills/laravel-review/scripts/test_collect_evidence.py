@@ -283,6 +283,14 @@ fi
         self.baseline(); self.put('app/Empty.php', '')
         self.assertEqual(self.invoke('uncommitted')['path_count'], 1)
 
+    def test_pest_expect_removal_flags_assertions_removed(self):
+        self.baseline({'tests/Feature/ExampleTest.php': "<?php\nit('checks', function () {\n    expect(true)->toBeTrue();\n});\n"})
+        self.put('tests/Feature/ExampleTest.php', "<?php\nit('checks', function () {\n});\n")
+        result = self.invoke('uncommitted')
+        flags = [f for f in result['flags'] if f['kind'] == 'ASSERTIONS_REMOVED']
+        self.assertEqual(len(flags), 1)
+        self.assertIn('expect(true)->toBeTrue()', flags[0]['content'])
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

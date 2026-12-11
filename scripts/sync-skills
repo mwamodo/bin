@@ -3,7 +3,7 @@
 # Keep ~/.agents, Claude, Codex, and Antigravity skill dirs in sync with this repo.
 # Each skill directory (must contain SKILL.md) is mirrored as a symlink.
 
-set -e
+set -eo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT_PATH="${SCRIPT_DIR}/$(basename "${BASH_SOURCE[0]}")"
@@ -133,9 +133,16 @@ sync_dest() {
             continue
         fi
 
-        log "ln -s $expected $path"
+        log "ln -sn $expected $path"
         if [ "$DRY_RUN" = false ]; then
-            ln -s "$expected" "$path"
+            if ! ln -sn "$expected" "$path" 2>/dev/null; then
+                if [ -L "$path" ] && [ "$(readlink "$path")" = "$expected" ]; then
+                    log "Already linked: $path"
+                    ALREADY=$((ALREADY + 1))
+                    continue
+                fi
+                ln -sn "$expected" "$path"
+            fi
         fi
         echo "Linked: $path -> $expected"
         LINKED=$((LINKED + 1))
@@ -353,9 +360,9 @@ if [ "$UNINSTALL_AGENT" = true ]; then
 fi
 
 if [ "$INSTALL_AGENT" = true ]; then
-    install_agent
-    # The agent also syncs when it starts; sync here too so the terminal shows results.
+    # Sync before starting the agent so its startup run finds links already in place.
     sync_all
+    install_agent
     exit 0
 fi
 

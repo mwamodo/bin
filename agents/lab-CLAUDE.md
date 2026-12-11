@@ -12,6 +12,7 @@ Write working files (notes, handoff briefs, screenshots, probe scripts, test log
 - Name the folder after the project: the same name as its folder in `~/notes/work/` when there is one, in lowercase (`gbpn`). The repo and its worktrees share that one folder (`gbpn-ai` → `gbpn`). Use the existing folder; create a new one only when none fits.
 - Add every new file or folder to that project folder's `index.md`: what it is, the date, and whether it's safe to clean up.
 - Leave everything else in the vault untouched. The user does all cleanup. Notes outside `scratchpads/`, such as `work/gbpn/GBPN.md`, are the user's: edit them only when asked.
+- Commit and push every change you make in `~/notes` before you end your turn. Other agents and the obsidian-git plugin write there too, so stage only your own files and run `git pull --rebase --autostash` before you push. When a pull conflicts in a file you edited, keep both sides where they can stand together (two entries added to one `index.md`); where they contradict, stop and ask the user which to keep.
 
 # Passing on reviews
 

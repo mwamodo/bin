@@ -37,7 +37,9 @@ link_file() {
         exit 1
     fi
 
-    mkdir -p "$(dirname "$dest")"
+    if [ "$DRY_RUN" = false ]; then
+        mkdir -p "$(dirname "$dest")"
+    fi
 
     # If destination is already the expected symlink, leave it alone.
     if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$src" ]; then
@@ -82,7 +84,9 @@ link_file() {
 }
 
 # common directories
-mkdir -p "$HOME/.local/bin" "$HOME/.config" "$HOME/Library/Application Support" 2>/dev/null || true
+if [ "$DRY_RUN" = false ]; then
+    mkdir -p "$HOME/.local/bin" "$HOME/.config" "$HOME/Library/Application Support" 2>/dev/null || true
+fi
 
 link_file "$DOTFILES/.zshrc" "$HOME/.zshrc"
 link_file "$DOTFILES/tmux/tmux.conf" "$HOME/.tmux.conf"
@@ -93,17 +97,17 @@ link_file "$DOTFILES/rex" "$HOME/.config/rex"
 
 link_file "$DOTFILES/.gitignore_global" "$HOME/.gitignore"
 
-# Claude Code and Antigravity global instructions, loaded in every session.
+# Claude Code, Codex, and Antigravity global instructions, loaded in every session.
 link_file "$DOTFILES/agents/global-CLAUDE.md" "$HOME/.claude/CLAUDE.md"
+link_file "$DOTFILES/agents/global-CLAUDE.md" "$HOME/.codex/AGENTS.md"
 link_file "$DOTFILES/agents/global-CLAUDE.md" "$HOME/.gemini/GEMINI.md"
 
 if [ -x "$DOTFILES/scripts/sync-skills" ]; then
     log "Syncing agent skills"
-    if [ "$DRY_RUN" = true ]; then
-        "$DOTFILES/scripts/sync-skills" -n
-    else
-        "$DOTFILES/scripts/sync-skills"
-    fi
+    sync_args=()
+    [ "$DRY_RUN" = true ] && sync_args+=(-n)
+    [ "$VERBOSE" = true ] && sync_args+=(-v)
+    "$DOTFILES/scripts/sync-skills" "${sync_args[@]}"
 fi
 
 P10K_DIR="$HOME/bin/.powerlevel10k"

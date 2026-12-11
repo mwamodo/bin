@@ -16,11 +16,9 @@ Search for a feature in this table before you write the code by hand.
 | Measure if the suite finds a defect | mutation testing |
 | Find code with no types | type coverage |
 | Reduce the time of a slow suite | parallel, profiling |
-> if project is using pest 5
-| Split the suite across CI jobs | sharding, `--update-shards` |
-| Run only the tests that a change affects | Test Impact Analysis, `--tia` |
-| Assert that a value has a known format | validation expectations |
-> if
+| Split the suite across CI jobs (Pest 5) | sharding, `--update-shards` |
+| Run only the tests that a change affects (Pest 5) | Test Impact Analysis, `--tia` |
+| Assert that a value has a known format (Pest 5) | validation expectations |
 | Run one test while you debug | filtering, `--bail`, `--dirty` |
 
 ## Built-in Laravel Assertion Methods

@@ -197,7 +197,7 @@ RULES = [
     ('AUTHZ_REMOVED', 'DEL', r'''authorize\(|Gate::|->can\(|->cannot\(|middleware\(['"]auth|->middleware\(|Auth::check|->policy\(''', ''),
     ('TRANSACTION_OR_LOCK_REMOVED', 'DEL', r'DB::transaction|beginTransaction|lockForUpdate|Cache::lock', ''),
     ('VALIDATION_RULES_REMOVED', 'DEL', r"'required|'unique:|'exists:|'confirmed|'min:|'max:|Rule::", r'^app/Http/Requests/'),
-    ('ASSERTIONS_REMOVED', 'DEL', r'assert', r'^tests/'),
+    ('ASSERTIONS_REMOVED', 'DEL', r'assert|\bexpect\(', r'^tests/'),
     ('EVENT_WIRING_REMOVED', 'DEL', r'::observe\(|Event::listen|->listen\(|\$listen|ShouldQueue', ''),
 ]
 RULES = [(name, side, re.compile(pattern), re.compile(path)) for name, side, pattern, path in RULES]
