@@ -127,3 +127,21 @@ alias opus="claude --model opus"
 alias fable="claude --model fable"
 alias sonnet="claude --model sonnet"
 alias agy="agy --dangerously-skip-permissions"
+
+# Codex
+alias cx="codex --approve-for-me"
+alias astra="cx -m gpt-6.3-astra"
+alias sol="cx -m gpt-6.2-sol"
+alias terra="cx -m gpt-6.1-terra"
+alias luna="cx -m gpt-6-luna"
+
+alias cxr="cx resume --last"
+alias cxs="cx resume"
+alias cxf="cx fork --last"
+alias cxa="cx agents"
+alias cxw="cx --worktree"
+alias cxp="codex exec"
+alias cxreview="codex review"
+
+# Disables both approvals and sandboxing
+alias cxy="codex --dangerously-bypass-approvals-and-sandbox"
