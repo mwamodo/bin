@@ -134,7 +134,9 @@ typeset -a _zcompdump_mtime
 if [[ -f "$_zcompdump" ]] && zstat -A _zcompdump_mtime +mtime "$_zcompdump" 2>/dev/null && (( EPOCHSECONDS - _zcompdump_mtime[1] < 86400 )); then
     compinit -C
 else
-    compinit
+    # compinit rewrites the dump only when the completions changed, so touch it
+    # to start the next 24 hours.
+    compinit && touch "$_zcompdump"
 fi
 unset _zcompdump _zcompdump_mtime
 
