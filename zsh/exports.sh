@@ -154,30 +154,30 @@ hist() {
     history | awk '{print $2}' | sort | uniq -c | sort -rn | head -10
 }
 
+# The message is every argument joined, so `commit fix the thing` needs no quotes.
 commit () {
-    commitMessage="$1"
+    local message="${*:-WIP}"
 
-    if [ "$commitMessage" = "" ]
-    then
-        commitMessage="WIP"
-    fi
-
-    git add .
-    git commit -S -a -m "${commitMessage}"
+    git add . && git commit -S -a -m "$message"
 }
 
+# Stops before the push when the commit fails. With nothing to commit, pushes
+# what is already committed.
 commit:push () {
-    commitMessage="$1"
-    gitCurrentBranch=$(git branch --show-current)
+    local message="${*:-WIP}"
+    local branch
 
-    if [ "$commitMessage" = "" ]
-    then
-        commitMessage="WIP"
+    branch=$(git branch --show-current) || return
+    if [ -z "$branch" ]; then
+        echo "commit:push: not on a branch" >&2
+        return 1
     fi
 
-    git add .
-    git commit -S -a -m "${commitMessage}"
-    git push origin "${gitCurrentBranch}"
+    git add . || return
+    if ! git diff --cached --quiet || ! git diff --quiet; then
+        git commit -S -a -m "$message" || return
+    fi
+    git push origin "$branch"
 }
 
 switch:master () {
