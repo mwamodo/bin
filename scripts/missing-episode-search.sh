@@ -8,6 +8,8 @@
 #   - Whether the episode has aired (no point looking for future eps)
 #   - Whether a matching file exists in downloads/complete
 #   - Suggests next actions (wait for release, search indexers, check import)
+#
+# Exits 1 when Sonarr cannot be reached or a series could not be loaded.
 
 set -euo pipefail
 
@@ -37,25 +39,35 @@ done
 
 # ── helpers ───────────────────────────────────────────────────────
 api() {
-    local path="$1"
-    curl -s -H "X-Api-Key: $SONARR_KEY" "${SONARR_URL}${path}" 2>/dev/null | jq '.'
+    arr_api "$SONARR_URL" "$SONARR_KEY" "api/v3" "$1"
+}
+
+# Glob for a file carrying this episode's code. The [!0-9] keeps S01E01 from
+# also matching S01E010.
+episode_glob() {
+    printf "*S%02dE%02d[!0-9]*" "$1" "$2"
+}
+
+# Glob for a title the way release names write it, where spaces and punctuation
+# become dots or disappear: "Mr. Robot" -> "Mr*Robot", which matches Mr.Robot.S01E01
+title_glob() {
+    printf '%s' "$1" | sed -E 's/[^[:alnum:]]+/*/g'
 }
 
 has_file_in_downloads() {
     local show_name="$1"
     local season="$2"
     local episode="$3"
-    local ep_label
-    ep_label=$(printf "S%02dE%02d" "$season" "$episode")
+    local ep_glob
+    ep_glob=$(episode_glob "$season" "$episode")
 
     # Search in complete downloads for show name + episode code
-    local search_pattern="*${show_name}*${ep_label}*"
-    if [ -n "$(find "$DOWNLOADS_COMPLETE" -ipath "$search_pattern" -type f -print -quit 2>/dev/null)" ]; then
+    if [ -n "$(find "$DOWNLOADS_COMPLETE" -ipath "*$(title_glob "$show_name")${ep_glob}" -type f -print -quit 2>/dev/null)" ]; then
         echo "yes"
         return
     fi
     # Also try just the episode code
-    if [ -n "$(find "$DOWNLOADS_COMPLETE" -ipath "*${ep_label}*" -type f -print -quit 2>/dev/null)" ]; then
+    if [ -n "$(find "$DOWNLOADS_COMPLETE" -ipath "$ep_glob" -type f -print -quit 2>/dev/null)" ]; then
         echo "maybe"
         return
     fi
@@ -63,28 +75,22 @@ has_file_in_downloads() {
 }
 
 has_file_in_library() {
-    local show_name="$1"
+    local series_path="$1"
     local season="$2"
     local episode="$3"
-    local ep_label
-    ep_label=$(printf "S%02dE%02d" "$season" "$episode")
 
-    # Jellyfin library layout: /TV/<Show>/Season <N>/
+    # Sonarr reports the path its container sees (/tv/<Show>). The folder has
+    # the same name under the library root on this host.
     local show_dir
-    show_dir=$(find "$TV_LIBRARY" -maxdepth 1 -type d -iname "*${show_name}*" -print -quit 2>/dev/null)
-    if [ -z "$show_dir" ]; then
+    show_dir="$TV_LIBRARY/$(basename "$series_path")"
+    if [ ! -d "$show_dir" ]; then
         echo "no"
         return
     fi
 
-    local season_dir
-    season_dir=$(find "$show_dir" -maxdepth 1 -type d -iname "*Season*${season}*" -print -quit 2>/dev/null)
-    if [ -z "$season_dir" ]; then
-        echo "no"
-        return
-    fi
-
-    if [ -n "$(find "$season_dir" -type f -iname "*${ep_label}*" -print -quit 2>/dev/null)" ]; then
+    # The episode code carries the season, so the season folder's name
+    # (Season 1, Season 01, Specials) does not matter.
+    if [ -n "$(find "$show_dir" -type f -iname "$(episode_glob "$season" "$episode")" -print -quit 2>/dev/null)" ]; then
         echo "yes"
         return
     fi
@@ -103,23 +109,23 @@ is_aired() {
 }
 
 # ── main ──────────────────────────────────────────────────────────
-echo "═══════️═══════════════════════════════════════════════════════════════════════"
+echo "═══════════════════════════════════════════════════════════════════════"
 echo "🔍 Missing Episode Search"
 echo "═══════════════════════════════════════════════════════════════════════"
 
 # Fetch all series
-SERIES_JSON=$(api "/api/v3/series")
+SERIES_JSON=$(api "series" 2>/dev/null) || fail "Failed to fetch series from Sonarr"
 if [ -z "$SERIES_JSON" ] || [ "$SERIES_JSON" == "null" ]; then
-    echo "❌ Failed to fetch series from Sonarr"
-    exit 1
+    fail "Failed to fetch series from Sonarr"
 fi
 
 total_missing=0
 total_in_downloads=0
 total_not_aired=0
+fetch_failures=0
 
 # Build series list
-while IFS=$'\t' read -r series_id series_title monitored path; do
+while IFS=$'\t' read -r series_id series_title monitored series_path; do
     # Filter by show name if specified
     if [ -n "$FILTER_SHOW" ]; then
         if ! grep -qi -- "$FILTER_SHOW" <<< "$series_title"; then
@@ -131,14 +137,20 @@ while IFS=$'\t' read -r series_id series_title monitored path; do
     [ "$monitored" == "true" ] || continue
 
     # Fetch episodes for this series
-    EPISODES_JSON=$(api "/api/v3/episode?seriesId=${series_id}")
-    if [ -z "$EPISODES_JSON" ]; then
+    EPISODES_JSON=$(api "episode?seriesId=${series_id}" 2>/dev/null) || {
+        echo ""
+        echo "📺 $series_title"
+        echo "  ⚠️  Could not fetch episodes from Sonarr"
+        fetch_failures=$((fetch_failures + 1))
         continue
-    fi
+    }
 
     show_has_output=false
 
-    while IFS=$'\t' read -r ep_season ep_number ep_title ep_has_file ep_air_date ep_monitored; do
+    # The title comes last: tab is whitespace to `read`, so an empty field
+    # anywhere else would shift every field after it.
+    while IFS=$'\t' read -r ep_season ep_number ep_has_file ep_air_date ep_monitored ep_title; do
+        ep_title="${ep_title:-TBA}"
         # Filter by season if specified
         if [ -n "$FILTER_SEASON" ] && [ "$ep_season" != "$FILTER_SEASON" ]; then
             continue
@@ -170,7 +182,7 @@ while IFS=$'\t' read -r series_id series_title monitored path; do
         ep_label=$(printf "S%02dE%02d" "$ep_season" "$ep_number")
 
         # Check library
-        in_lib=$(has_file_in_library "$series_title" "$ep_season" "$ep_number")
+        in_lib=$(has_file_in_library "$series_path" "$ep_season" "$ep_number")
 
         # Check downloads
         in_dl=$(has_file_in_downloads "$series_title" "$ep_season" "$ep_number")
@@ -198,7 +210,7 @@ while IFS=$'\t' read -r series_id series_title monitored path; do
             fi
             total_missing=$((total_missing + 1))
         fi
-    done < <(echo "$EPISODES_JSON" | jq -r '.[] | [(.seasonNumber|tostring), (.episodeNumber|tostring), .title, (.hasFile|tostring), (.airDateUtc // "null"), (.monitored|tostring)] | @tsv')
+    done < <(echo "$EPISODES_JSON" | jq -r '.[] | [(.seasonNumber|tostring), (.episodeNumber|tostring), (.hasFile|tostring), (.airDateUtc // "null"), (.monitored|tostring), (.title // "")] | @tsv')
 
 done < <(echo "$SERIES_JSON" | jq -r '.[] | [(.id|tostring), .title, (.monitored|tostring), .path] | @tsv')
 
@@ -208,9 +220,15 @@ echo "📊 Summary"
 echo "   Missing episodes checked: $total_missing"
 echo "   Files already in downloads: $total_in_downloads"
 echo "   Not yet aired: $total_not_aired"
+if [ "$fetch_failures" -gt 0 ]; then
+    echo "   ⚠️  Series skipped because Sonarr did not answer: $fetch_failures"
+fi
 echo ""
 echo "💡 Actions:"
 echo "   • If files are in downloads but not imported: check Sonarr logs"
 echo "   • If aired but missing: trigger search in Sonarr web UI"
 echo "   • If not aired: wait — no legit release exists yet"
 echo "═══════════════════════════════════════════════════════════════════════"
+
+# The report is incomplete when a series could not be loaded
+[ "$fetch_failures" -eq 0 ] || exit 1
