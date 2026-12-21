@@ -159,9 +159,11 @@ bindkey '^n' history-search-forward
 bindkey '^[w' kill-region
 
 # History
-HISTSIZE=5000
+# HISTSIZE is what a shell loads and searches, SAVEHIST what the file keeps.
+# Keep them equal so everything saved can be searched.
+HISTSIZE=10000
 HISTFILE=~/.zsh_history
-SAVEHIST=10000
+SAVEHIST=$HISTSIZE
 HISTORY_IGNORE="(ls|cd|pwd|exit|youtube-dl)"
 
 setopt appendhistory
