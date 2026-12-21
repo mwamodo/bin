@@ -30,12 +30,12 @@ case "$cmd" in
     list)
         echo "🔍 Prowlarr Indexers:"
         api "indexer" '.[] | "  \(if .enable then "✅" else "❌" end) [\(.id)] \(.name) — \(.protocol) \(if .enableRss then "+RSS" else "" end) \(if .enableAutomaticSearch then "+Auto" else "" end)"' 2>/dev/null \
-            || echo "❌ Failed to list indexers"
+            || fail "Failed to list indexers"
         ;;
     health)
         echo "🏥 Prowlarr Health:"
         api "health" '.[] | "  [\(.source)] \(.type): \(.message)"' 2>/dev/null \
-            || echo "❌ Failed to check health"
+            || fail "Failed to check health"
         ;;
     search)
         query="${1:-}"
@@ -44,11 +44,11 @@ case "$cmd" in
         encoded=$(url_encode "$query")
         api "search?query=${encoded}&type=search" \
             '.[0:20][] | "  [\(.indexer)] \(.title) — \(.protocol) — \(.size / 1024 / 1024 / 1024 * 100 | round / 100) GB"' 2>/dev/null \
-            || echo "❌ Search failed"
+            || fail "Search failed"
         ;;
     stats)
         echo "📊 Prowlarr Stats:"
-        api "indexerstats" '.' 2>/dev/null | jq '.' || echo "❌ Failed to get stats"
+        api "indexerstats" '.' 2>/dev/null | jq '.' || fail "Failed to get stats"
         ;;
     *)
         echo "Usage: $0 {list|health|search|stats}"

@@ -44,6 +44,27 @@ load_scripts_env() {
     done < "$env_file"
 }
 
+# Print a failure line and exit 1. For a command substitution that may fail,
+# which `set -e` would otherwise end with no message:
+#   queue=$(api "queue") || fail "Failed to get queue"
+fail() {
+    echo "❌ $*"
+    exit 1
+}
+
+# Exit with the given usage line unless the value is a whole number.
+require_number() {
+    [[ "$1" =~ ^[0-9]+$ ]] || { echo "$2"; exit 1; }
+}
+
+# jq function for lists that are cut short: print a line for each of the first
+# $LIMIT items of the input array, then say how many were left out.
+#   LIMIT=50 api "series" "$JQ_LIMITED"'limited("  \(.title)")'
+# shellcheck disable=SC2016,SC2034 # $n is a jq variable; the scripts that source this file use it
+JQ_LIMITED='def limited(line): (env.LIMIT | tonumber) as $n
+    | (.[:$n][] | line),
+      (if length > $n then "  … and \(length - $n) more (not shown)" else empty end);'
+
 url_encode() {
     python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))' "$1"
 }

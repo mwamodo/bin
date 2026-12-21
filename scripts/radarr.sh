@@ -4,11 +4,13 @@
 # Usage: ./radarr.sh [command] [args...]
 #
 # Commands:
-#   list                 List all movies in library
+#   list [limit]         List movies in library (first 50 by default)
 #   search <title>       Search for a movie by title
 #   add <tmdb-id>        Add a movie by TMDB ID (HD-1080p, root folder, search on add)
 #   queue                Show download queue
 #   calendar [days]      Show upcoming releases (default 14 days)
+#
+# A list that is cut short ends with a line saying how many items were left out.
 
 set -euo pipefail
 
@@ -29,9 +31,11 @@ shift || true
 
 case "$cmd" in
     list)
+        limit="${1:-50}"
+        require_number "$limit" "Usage: $0 list [limit]"
         echo "🎬 Radarr Library:"
-        api "movie" '.[:50][] | "  \(if .hasFile then "✅" else "⬇️" end) \(.title) (\(.year)) [\(.id)]"' 2>/dev/null \
-            || echo "❌ Failed to list movies"
+        LIMIT="$limit" api "movie" "$JQ_LIMITED"'limited("  \(if .hasFile then "✅" else "⬇️" end) \(.title) (\(.year)) [\(.id)]")' 2>/dev/null \
+            || fail "Failed to list movies"
         ;;
     search)
         title="${1:-}"
@@ -40,17 +44,21 @@ case "$cmd" in
         encoded=$(url_encode "$title")
         api "movie/lookup?term=${encoded}" \
             '.[:10][] | "  [\(.tmdbId)] \(.title) (\(.year)) — \(.overview[0:80])..."' 2>/dev/null \
-            || echo "❌ Search failed"
+            || fail "Search failed"
         ;;
     add)
         tmdb_id="${1:-}"
         [ -z "$tmdb_id" ] && { echo "Usage: $0 add <tmdb-id>"; exit 1; }
-        movie=$(api "movie/lookup/tmdb?tmdbId=${tmdb_id}" '.' 2>/dev/null)
+        require_number "$tmdb_id" "Usage: $0 add <tmdb-id>"
+        movie=$(api "movie/lookup/tmdb?tmdbId=${tmdb_id}" '.' 2>/dev/null) || fail "Lookup failed for TMDB id $tmdb_id"
         title=$(echo "$movie" | jq -r '.title // "Unknown"')
         year=$(echo "$movie" | jq -r '.year // "?"')
-        profile_id=$(api "qualityprofile" '.[] | select(.name=="HD-1080p") | .id' 2>/dev/null | head -1)
-        [ -z "$profile_id" ] && profile_id=$(api "qualityprofile" '.[0].id' 2>/dev/null)
-        root_folder=$(api "rootfolder" '.[0].path' 2>/dev/null)
+        # HD-1080p when Radarr has it, otherwise its first profile
+        profile_id=$(api "qualityprofile" '(map(select(.name == "HD-1080p"))[0] // .[0]).id // empty' 2>/dev/null) \
+            || fail "Failed to list quality profiles"
+        root_folder=$(api "rootfolder" '.[0].path // empty' 2>/dev/null) || fail "Failed to list root folders"
+        [ -n "$profile_id" ] || fail "Radarr has no quality profile"
+        [ -n "$root_folder" ] || fail "Radarr has no root folder"
         echo "📥 Adding '$title ($year)' [TMDB:$tmdb_id]..."
         result=$(curl -s -X POST "${URL}/api/v3/movie" \
             -H "X-Api-Key: ${KEY}" \
@@ -65,7 +73,8 @@ case "$cmd" in
         ;;
     queue)
         echo "📥 Radarr Download Queue:"
-        queue=$(api "queue" '(.records // .)[] | "  [\(.movieId)] \(.title // .movie.title) — \(.status) (\(.sizeleft) left)"' 2>/dev/null)
+        queue=$(api "queue" '(.records // .)[] | "  [\(.movieId)] \(.title // .movie.title) — \(.status) (\(.sizeleft) left)"' 2>/dev/null) \
+            || fail "Failed to get queue"
         if [ -z "$queue" ]; then
             echo "  (empty)"
         else
@@ -77,12 +86,12 @@ case "$cmd" in
         start=$(date -u +%Y-%m-%d)
         end=$(date -u -d "+${days} days" +%Y-%m-%d)
         echo "📅 Radarr Calendar ($start → $end):"
-        api "calendar?start=${start}&end=${end}" \
-            '.[:20][] | "  \(.title) (\(.year)) — \(.inCinemas[:10] // .digitalRelease[:10] // "TBA")"' 2>/dev/null \
-            || echo "❌ Failed to get calendar"
+        LIMIT=20 api "calendar?start=${start}&end=${end}" \
+            "$JQ_LIMITED"'limited("  \(.title) (\(.year)) — \(.inCinemas[:10] // .digitalRelease[:10] // "TBA")")' 2>/dev/null \
+            || fail "Failed to get calendar"
         ;;
     *)
-        echo "Usage: $0 {list|search|add|queue|calendar}"
+        echo "Usage: $0 {list [limit]|search <title>|add <tmdb-id>|queue|calendar [days]}"
         exit 1
         ;;
 esac

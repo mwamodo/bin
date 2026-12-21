@@ -26,7 +26,7 @@ api() {
 case "$cmd" in
     sessions)
         echo "🎬 Active Sessions:"
-        sessions=$(api "Sessions" '.[] | select(.NowPlayingItem != null)')
+        sessions=$(api "Sessions" '.[] | select(.NowPlayingItem != null)') || fail "Failed to reach Jellyfin"
         if [ -z "$sessions" ]; then
             echo "  🍿 No one is watching"
             exit 0
@@ -56,7 +56,7 @@ case "$cmd" in
     transcodes)
         echo "🔧 Active Transcodes:"
         # Jellyfin doesn't expose a direct transcode endpoint; we infer from Sessions
-        sessions=$(api "Sessions" '.[] | select(.TranscodingInfo != null)')
+        sessions=$(api "Sessions" '.[] | select(.TranscodingInfo != null)') || fail "Failed to reach Jellyfin"
         if [ -z "$sessions" ]; then
             echo "  No active transcodes"
             exit 0

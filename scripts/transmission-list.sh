@@ -27,4 +27,4 @@ echo "$RESPONSE" | jq -r '
     else "❓ UNKNOWN"
     end) as $statusIcon |
     "\($statusIcon) [\(.id)] \(.name)\n   Progress: \((.percentDone * 100) | floor)% | Down: \((.rateDownload / 1024) | floor)KB/s | Up: \((.rateUpload / 1024) | floor)KB/s"
-' 2>/dev/null || echo "❌ Failed to parse torrent list"
+' 2>/dev/null || fail "Failed to parse torrent list"

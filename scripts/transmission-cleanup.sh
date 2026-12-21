@@ -26,14 +26,21 @@ fi
 
 # Remove each completed torrent (keep files)
 echo "🗑️  Removing completed torrents..."
-echo "$COMPLETED" | while IFS='|' read -r id name; do
+failed=0
+while IFS='|' read -r id name; do
     RESPONSE=$(transmission_rpc "$SESSION" "{\"method\":\"torrent-remove\",\"arguments\":{\"ids\":[$id],\"delete-local-data\":false}}")
-    
+
     if echo "$RESPONSE" | jq -e 'select(.result == "success")' > /dev/null 2>&1; then
         echo "   ✅ Removed [$id] $name"
     else
         echo "   ❌ Failed to remove [$id] $name"
+        failed=$((failed + 1))
     fi
-done
+done <<< "$COMPLETED"
+
+if [ "$failed" -gt 0 ]; then
+    echo "⚠️  Cleanup finished with $failed failed removal(s)"
+    exit 1
+fi
 
 echo "✅ Cleanup complete"

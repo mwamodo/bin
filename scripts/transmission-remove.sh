@@ -43,4 +43,5 @@ if echo "$RESPONSE" | jq -e 'select(.result == "success")' > /dev/null 2>&1; the
 else
     echo "❌ Failed to remove torrent $TORRENT_ID"
     echo "$RESPONSE" | jq -r .result 2>/dev/null
+    exit 1
 fi

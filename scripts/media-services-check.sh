@@ -2,6 +2,7 @@
 # shellcheck disable=SC1091
 # Verify all media services are reachable and responding
 # Usage: ./media-services-check.sh [--json]
+# Exits 0 when every service responds, 1 when any is down or misconfigured.
 
 set -euo pipefail
 
@@ -101,3 +102,6 @@ else
         echo "⚠️  Some services are down or misconfigured"
     fi
 fi
+
+# Exit non-zero when anything failed, so cron and other callers can tell
+[ "$all_ok" = true ] || exit 1

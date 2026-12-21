@@ -43,7 +43,8 @@ shift || true
 case "$cmd" in
     status)
         echo "🎬 Active Jellyfin Sessions:"
-        sessions=$(api "Sessions" '.[] | select(.NowPlayingItem != null) | "  \(.UserName) on \(.DeviceName) → \(.NowPlayingItem.SeriesName // .NowPlayingItem.Name)\(if .NowPlayingItem.SeriesName then " — " + .NowPlayingItem.Name else "" end) [\(((.PlayState.PositionTicks // 0) / 10000000 / 60 | floor))m in, \(if .PlayState.IsPaused then "paused" else "playing" end)]"' 2>/dev/null)
+        sessions=$(api "Sessions" '.[] | select(.NowPlayingItem != null) | "  \(.UserName) on \(.DeviceName) → \(.NowPlayingItem.SeriesName // .NowPlayingItem.Name)\(if .NowPlayingItem.SeriesName then " — " + .NowPlayingItem.Name else "" end) [\(((.PlayState.PositionTicks // 0) / 10000000 / 60 | floor))m in, \(if .PlayState.IsPaused then "paused" else "playing" end)]"' 2>/dev/null) \
+            || fail "Failed to reach Jellyfin"
         if [ -z "$sessions" ]; then
             echo "  🍿 No one is watching anything right now"
         else
@@ -53,7 +54,7 @@ case "$cmd" in
     libraries)
         echo "📚 Jellyfin Libraries:"
         api "Library/VirtualFolders" '.[] | "  [\(.ItemId)] \(.Name) — \(.CollectionType // "mixed")"' 2>/dev/null \
-            || echo "❌ Failed to list libraries"
+            || fail "Failed to list libraries"
         ;;
     scan)
         lib_id="${1:-}"
@@ -72,7 +73,8 @@ case "$cmd" in
         q_enc=$(url_encode "$query")
         echo "🔍 Searching Jellyfin for '$query':"
         items=$(api "Items?searchTerm=${q_enc}&recursive=true&includeItemTypes=Movie,Series,Episode" \
-            '.Items[] | "  [\(.Id)] \(.Type): \(.Name) (\(.ProductionYear // "?")" + (if .SeriesName then " — S\(.ParentIndexNumber)E\(.IndexNumber)" else "" end)' 2>/dev/null)
+            '.Items[] | "  [\(.Id)] \(.Type): \(.Name) (\(.ProductionYear // "?"))" + (if .SeriesName then " — S\(.ParentIndexNumber)E\(.IndexNumber)" else "" end)' 2>/dev/null) \
+            || fail "Search failed"
         if [ -z "$items" ]; then
             echo "  (no results)"
         else
@@ -84,7 +86,7 @@ case "$cmd" in
         echo "🆕 Recently Added (last $limit):"
         api "Items?SortBy=DateCreated&SortOrder=Descending&recursive=true&includeItemTypes=Movie,Series,Episode&Limit=${limit}" \
             '.Items[] | "  \(.Type): \(.Name) (\(.ProductionYear // "?"))"' 2>/dev/null \
-            || echo "❌ Failed"
+            || fail "Failed to list recent items"
         ;;
     *)
         echo "Usage: $0 {status|libraries|scan|search|latest}"
