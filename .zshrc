@@ -194,10 +194,12 @@ fi
 [[ -d "$HOME/.cache/lm-studio/bin" ]] && export PATH="$PATH:$HOME/.cache/lm-studio/bin"
 # End of LM Studio CLI section
 
-# GNU coreutils first in my terminal. Agent shells (Claude Code sets
-# CLAUDECODE) drop them, even when inherited from the terminal that started
-# the agent, because agents write macOS flags such as `stat -f`.
-if [[ -n $CLAUDECODE ]]; then
+# GNU coreutils first in my terminal. Agent shells drop them, even when
+# inherited from the terminal that started the agent, because agents write
+# macOS flags such as `stat -f`. NO_GNUBIN comes from the launchers in
+# zsh/aliases.sh (no_gnubin). Claude Code builds the PATH for its commands by
+# running this file before it sets CLAUDECODE, so CLAUDECODE alone is too late.
+if [[ -n $NO_GNUBIN || -n $CLAUDECODE ]]; then
     path=(${path:#/opt/homebrew/opt/coreutils/libexec/gnubin})
 elif [[ -d /opt/homebrew/opt/coreutils/libexec/gnubin ]]; then
     export PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH"

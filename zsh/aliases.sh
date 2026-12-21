@@ -122,13 +122,28 @@ alias youtube-dl-mp4="youtube-dl -f 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[
 alias tailscale="/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 
 # ai stuff
-alias claude="claude --dangerously-skip-permissions"
+# Start an agent without GNU coreutils on PATH: agents write macOS flags such
+# as `stat -f`. NO_GNUBIN tells .zshrc not to add them back in the shells the
+# agent opens.
+no_gnubin() {
+    local trimmed=":$PATH:"
+    trimmed="${trimmed//:\/opt\/homebrew\/opt\/coreutils\/libexec\/gnubin:/:}"
+    trimmed="${trimmed#:}"
+    NO_GNUBIN=1 PATH="${trimmed%:}" "$@"
+}
+# Complete the wrapped command, as for `sudo` or `nohup`
+command -v compdef > /dev/null && compdef _precommand no_gnubin
+
+alias claude="no_gnubin claude --dangerously-skip-permissions"
 alias opus="claude --model opus"
 alias fable="claude --model fable"
 alias sonnet="claude --model sonnet"
-alias agy="agy --dangerously-skip-permissions"
+alias agy="no_gnubin agy --dangerously-skip-permissions"
+alias grok="no_gnubin grok"
+alias pi="no_gnubin pi"
 
 # Codex
+alias codex="no_gnubin codex"
 alias cx="codex --approve-for-me"
 alias astra="cx -m gpt-6.3-astra"
 alias sol="cx -m gpt-6.2-sol"
