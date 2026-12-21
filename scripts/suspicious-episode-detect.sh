@@ -1,13 +1,16 @@
 #!/bin/bash
-# shellcheck disable=SC1091,SC2034,SC2155
+# shellcheck disable=SC1091
 # Detect suspicious/fake episode files masquerading as video
-# Usage: ./suspicious-episode-detect.sh [--path <dir>|--downloads|--library|--fix]
+# Usage: ./suspicious-episode-detect.sh [--path <dir>|--downloads|--library] [--fix]
 #
-# Scans for files with video-looking names but non-video extensions:
-#   .exe .bat .scr .cmd .vbs .ps1 .zip .rar .7z .tar.gz
+# Flags three kinds of file:
+#   DOUBLE EXTENSION  a video extension followed by a bad one (.mkv.exe)
+#   BAD EXTENSION     .exe .bat .scr .cmd .vbs .ps1 .zip .rar .7z .tar.gz and the like
+#   NO VIDEO EXT      a video-looking name whose extension is neither video nor a
+#                     known sidecar (subtitles, extra audio, artwork, metadata)
 #
-# Also flags files with double extensions (e.g. .mkv.exe).
-# With --fix, moves suspicious files to a quarantine dir.
+# With --fix, files with a bad or double extension are moved to a quarantine dir.
+# NO VIDEO EXT is a guess from the name, so those files are only reported.
 
 set -euo pipefail
 
@@ -44,69 +47,43 @@ fi
 # ── helpers ───────────────────────────────────────────────────────
 BAD_EXTS="exe|bat|scr|cmd|vbs|ps1|zip|rar|7z|tar\.gz|gz|iso|dmg|apk|msi|jar|dll|wsf|hta|com"
 VIDEO_EXTS="mp4|mkv|avi|mov|wmv|flv|webm|m4v|mpg|mpeg|ts|m2ts|vob|ogv|3gp"
+# Files that belong next to a video: subtitles, extra audio, artwork, metadata
+SIDECAR_EXTS="srt|sub|ass|ssa|vtt|idx|sup|smi|mks|mka|nfo|txt|jpg|jpeg|png|webp|tbn|bif|xml|sfv|md5|par2|torrent|url"
 
 is_suspicious() {
-    local filepath="$1"
     local filename
-    filename=$(basename "$filepath")
+    filename=$(basename "$1")
 
-    # Direct bad extension
+    # Video extension followed by a bad one, e.g. Show.S01E01.1080p.WEB-DL.mkv.exe
+    if grep -qiE "\.($VIDEO_EXTS)\.($BAD_EXTS)$" <<< "$filename"; then
+        echo "double_ext"
+        return 0
+    fi
+
     if grep -qiE "\.($BAD_EXTS)$" <<< "$filename"; then
         echo "bad_ext"
         return 0
     fi
 
-    # Double extension: video-looking name with bad inner ext
-    # e.g. Show.S01E01.1080p.WEB-DL.mkv.exe
-    if grep -qiE "\.($VIDEO_EXTS)\.[a-z0-9]+$" <<< "$filename"; then
-        local inner_ext
-        inner_ext=$(echo "$filename" | sed -E 's/.*\.([a-z0-9]+)$/#\1#/')
-        # Check if the final extension is bad
-        if grep -qiE "\.($BAD_EXTS)$" <<< "$filename"; then
-            echo "double_ext"
-            return 0
-        fi
-    fi
-
-    # File with video-looking name but no known video extension
-    if grep -qiE "(S[0-9]+E[0-9]+|Season|Episode|1080p|720p|WEB-DL|BluRay|HDTV)" <<< "$filename"; then
-        if ! grep -qiE "\.($VIDEO_EXTS)$" <<< "$filename"; then
-            # But it might be a subtitle, nfo, sample, etc.
-            if grep -qiE "\.(srt|sub|ass|ssa|nfo|txt|jpg|png|sfv|md5|par2|torrent|url)$" <<< "$filename"; then
-                return 1
-            fi
-            echo "no_video_ext"
-            return 0
-        fi
+    # Video-looking name with an extension that is neither video nor a known sidecar
+    if grep -qiE "(S[0-9]+E[0-9]+|Season|Episode|1080p|720p|WEB-DL|BluRay|HDTV)" <<< "$filename" \
+        && ! grep -qiE "\.($VIDEO_EXTS|$SIDECAR_EXTS)$" <<< "$filename"; then
+        echo "no_video_ext"
+        return 0
     fi
 
     return 1
 }
 
-scan_dir() {
-    local dir="$1"
-    local label="$2"
-    local found=0
-
-    while IFS= read -r -d '' file; do
-        local reason
-        reason=$(is_suspicious "$file") || true
-        if [ -n "$reason" ]; then
-            found=$((found + 1))
-            local size
-            size=$(stat -c '%s' "$file" 2>/dev/null || echo 0)
-            local reason_str
-            case "$reason" in
-                bad_ext)     reason_str="BAD EXTENSION" ;;
-                double_ext)  reason_str="DOUBLE EXTENSION" ;;
-                no_video_ext) reason_str="NO VIDEO EXT" ;;
-                *)           reason_str="UNKNOWN" ;;
-            esac
-            printf "  ⚠️  %-25s | %s | %s\n" "$reason_str" "$(basename "$file")" "$size"
-        fi
-    done < <(find "$dir" -type f -print0 2>/dev/null)
-
-    return "$found"
+# A free path in the quarantine dir for this name: name, name.1, name.2, ...
+quarantine_path() {
+    local dest="$QUARANTINE/$1"
+    local n=1
+    while [ -e "$dest" ] || [ -L "$dest" ]; do
+        dest="$QUARANTINE/$1.$n"
+        n=$((n + 1))
+    done
+    printf '%s\n' "$dest"
 }
 
 # ── main ──────────────────────────────────────────────────────────
@@ -151,8 +128,17 @@ scan_target() {
             printf "  ⚠️  %-25s | %s | %s bytes\n" "$reason_str" "$(basename "$file")" "$size"
 
             if [ "$FIX_MODE" = true ]; then
-                local dest="$QUARANTINE/$label-$(basename "$file")"
-                mv "$file" "$dest" 2>/dev/null && echo "      → moved to quarantine" || echo "      ❌ failed to quarantine"
+                if [ "$reason" = "no_video_ext" ]; then
+                    echo "      → left in place: unknown file type, check by hand"
+                else
+                    local dest
+                    dest=$(quarantine_path "${label// /_}-$(basename "$file")")
+                    if mv "$file" "$dest" 2>/dev/null; then
+                        echo "      → moved to quarantine: $(basename "$dest")"
+                    else
+                        echo "      ❌ failed to quarantine"
+                    fi
+                fi
             fi
         fi
     done < <(find "$path" -maxdepth 4 -type f -print0 2>/dev/null)
@@ -183,7 +169,8 @@ if [ "$total_found" -eq 0 ]; then
 else
     echo "⚠️  Found $total_found suspicious file(s)"
     if [ "$FIX_MODE" = false ]; then
-        echo "   Run with --fix to move suspicious files to quarantine:"
+        echo "   Run with --fix to move files with a bad or double extension to quarantine"
+        echo "   (NO VIDEO EXT files are only reported):"
         echo "   $0 --fix"
     fi
 fi
