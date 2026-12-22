@@ -262,10 +262,6 @@ export HERD_PHP_74_INI_SCAN_DIR="$HOME/Library/Application Support/Herd/config/p
 [[ -d "$HOME/.grok/bin" ]] && export PATH="$HOME/.grok/bin:$PATH"
 # <<< grok installer <<<
 
-[[ -d "$HOME/.laravel/bin" ]] && export PATH="$HOME/.laravel/bin:$PATH"
-
-[[ -f "$HOME/.config/laravel-cli/env.sh" ]] && . "$HOME/.config/laravel-cli/env.sh"
-
 # Rust (rustup): put ~/.cargo/bin on PATH. rustup also writes this to
 # ~/.zshenv, but `reload` only re-sources this file.
 if [[ -f "$HOME/.cargo/env" ]]; then
