@@ -24,3 +24,10 @@ For a Laravel repo, run `herd link <folder-name>` inside the worktree so it serv
 # Checking UI changes
 
 Open every UI change in a browser yourself (prefer the user's Chrome when available) before handing it off or marking a PR ready. Walk each affected screen and state, and put screenshots in the PR's Evidence section. If you can't open it, keep the PR a draft and list what's unchecked.
+
+# Logging work to the journal
+
+When the user asks you to log work with the Mwamodo MCP, attach both to the entry:
+
+- **Session** in `session_url`: `claude://resume?session=<$CLAUDE_CODE_SESSION_ID>` from Claude Code, `codex://threads/<UUID>` from Codex.
+- **Commit** in `references`, when the work has one that is pushed: label `Commit <short sha>`, with its GitHub URL.
