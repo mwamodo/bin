@@ -3,9 +3,9 @@
 # (ctrl+a s) lists them in its picker.
 #
 # Projects are each git repo directly in ~/develop, the folders inside every other
-# folder in ~/develop (laravel, worktrees, ...), the packages in ~/develop/packages/php
-# and ~/develop/packages/js, and ~/bin. ~/develop/flutter and ~/develop/templates are
-# skipped.
+# folder in ~/develop (worktrees, cipherwill, ...), and ~/bin. ~/develop/laravel and
+# ~/develop/packages group theirs by language, so their projects are one level deeper.
+# ~/develop/flutter and ~/develop/templates are skipped.
 set -eu
 
 # Print each argument that is a folder, without its trailing slash. An unmatched
@@ -24,8 +24,8 @@ projects() {
         case ${dir##*/} in
         # Skip folders that hold no projects. flutter is the Flutter SDK checkout.
         flutter | templates) ;;
-        # Packages are grouped by language: packages/php/<name>, packages/js/<name>.
-        packages) folders "$dir"/*/*/ ;;
+        # Grouped by language: laravel/php/<name>, laravel/go/<name>, packages/js/<name>.
+        laravel | packages) folders "$dir"/*/*/ ;;
         *)
             if [ -e "$dir/.git" ]; then
                 echo "$dir"

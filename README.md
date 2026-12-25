@@ -173,7 +173,7 @@ It automatically names sessions based on the resolved folder name and handles at
 
 The Rex counterpart to `t` plus tmux-style bindings in `rex/user.lua` and custom actions in `rex/actions.lua`:
 
-- **Open Project (`Ctrl-a` + `s`)**: Lists projects from `rex/list-projects.sh` — each git repo directly in `~/develop`, folders inside nested containers (`laravel/`, `worktrees/`, `cipherwill/`, `rust/`), packages in `~/develop/packages/*/*`, and `~/bin` (skipping `flutter/` and `templates/`). Sessions are labelled by folder name (or `parent/name` on collision). Also runnable from the CLI via `rex do open_project dir="$HOME/bin"`.
+- **Open Project (`Ctrl-a` + `s`)**: Lists projects from `rex/list-projects.sh` — each git repo directly in `~/develop`, folders inside nested containers (`worktrees/`, `cipherwill/`), projects grouped by language in `~/develop/laravel/*/*` (`php/`, `go/`, `rust/`) and `~/develop/packages/*/*`, and `~/bin` (skipping `flutter/` and `templates/`). Sessions are labelled by folder name (or `parent/name` on collision). Also runnable from the CLI via `rex do open_project dir="$HOME/bin"`.
 - **Floating tools**: `Ctrl-a g` (Lazygit), `Ctrl-a e` (Neovim), `Ctrl-a Shift-n` (Notes vault).
 - **Repeat & resize**: `Ctrl-a Ctrl-r` enters repeat mode (`Enter`/`Esc` exits); resize panes with `,` / `.` / `=` / `Shift--`.
 - **Local `init.lua`**: `~/.config/rex` stays a real directory so `leaf rex install` can manage its local plugin block in `~/.config/rex/init.lua` without dirtying git.
